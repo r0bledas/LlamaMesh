@@ -1,9 +1,12 @@
-/target/
 /dist/
 /releases/
+desktop-windows/bin/
+desktop-windows/obj/
 settings.json
 logs/
 llama.cpp/
 models/*.gguf
 *.DS_Store
 *.pdb
+llamamesh
+llamamesh.exe
