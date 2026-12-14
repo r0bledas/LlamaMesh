@@ -17,6 +17,10 @@ Raw `llama.cpp` includes a native distributed backend (`rpc-server`) capable of 
 
 **LlamaMesh** brings the **"It Just Works"** philosophy of [eLlama](https://github.com/r0bledas/eLlama) to distributed `llama.cpp` RPC clustering — packaged as a tiny (~5 MB), zero-dependency native executable across every desktop and server platform, paired with a native Windows Forms desktop app (`LlamaMesh-Desktop.exe`).
 
+<p align="center">
+  <img src="docs/studio-preview.png" alt="LlamaMesh Web Studio Preview" width="94%" />
+</p>
+
 ---
 
 ## Key Features
