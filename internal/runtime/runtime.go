@@ -20,6 +20,7 @@ import (
 	"github.com/r0bledas/LlamaMesh/internal/binaries"
 	"github.com/r0bledas/LlamaMesh/internal/discovery"
 	"github.com/r0bledas/LlamaMesh/internal/gguf"
+	"github.com/r0bledas/LlamaMesh/internal/hub"
 	"github.com/r0bledas/LlamaMesh/internal/models"
 	"github.com/r0bledas/LlamaMesh/internal/sysinfo"
 )
@@ -116,7 +117,7 @@ func (m *Manager) StatusSummary() map[string]any {
 	bins := binaries.Inspect(s.ResolveLlamaBinDir())
 	local := sysinfo.BuildLocalTelemetry(&s, m.IsWorkerRunning(), bins.VersionTag)
 	nodes := m.Discovery.ListNodes(&s)
-	modelsList := gguf.ScanDirectory(s.ResolveModelsDir(), false)
+	modelsList := gguf.ScanDirectories(AllModelDirs(&s), false)
 
 	var selected *models.GgufModelInfo
 	for i := range modelsList {
@@ -159,6 +160,8 @@ func (m *Manager) StatusSummary() map[string]any {
 		"localNode":          local,
 		"workers":            nodes,
 		"models":             modelsList,
+		"presets":            hub.Presets(),
+		"detectedExternal":   hub.DiscoverExternalModelDirs(),
 		"selectedModel":      selected,
 		"plan":               plan,
 		"workerRunning":      wRun,
@@ -222,6 +225,22 @@ func (m *Manager) StartAgentServer() error {
 			return
 		}
 		writeJson(w, 200, map[string]any{"lines": m.WorkerLogs.Snapshot()})
+	})
+
+	mux.HandleFunc("/api/worker/install-llama", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeJson(w, 405, map[string]string{"error": "POST required"})
+			return
+		}
+		if !m.checkPin(r) {
+			writeJson(w, 401, map[string]string{"error": "Invalid X-LlamaMesh-Pin"})
+			return
+		}
+		if err := m.TriggerAsyncDownload(""); err != nil {
+			writeJson(w, 409, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJson(w, 200, map[string]any{"ok": true, "message": "Remote worker started downloading llama.cpp"})
 	})
 
 	addr := fmt.Sprintf("0.0.0.0:%d", s.AgentPort)
@@ -376,7 +395,7 @@ func (m *Manager) StartCoordinator(modelPathOverride string) error {
 		return fmt.Errorf("llama-server not found in %s (click Auto-Install llama.cpp or run 'llamamesh install-llama')", binDir)
 	}
 
-	modelsList := gguf.ScanDirectory(s.ResolveModelsDir(), false)
+	modelsList := gguf.ScanDirectories(AllModelDirs(&s), false)
 	targetPath := modelPathOverride
 	if targetPath == "" {
 		targetPath = s.SelectedModelPath
@@ -520,6 +539,167 @@ func (m *Manager) Shutdown() {
 		m.sleepGuard.Release()
 	}
 	m.mu.Unlock()
+}
+
+func AllModelDirs(s *models.ClusterSettings) []string {
+	dirs := []string{s.ResolveModelsDir()}
+	dirs = append(dirs, s.ExtraModelDirectories...)
+	return dirs
+}
+
+func (m *Manager) AutoImportExternalModelDirs() ([]string, error) {
+	found := hub.DiscoverExternalModelDirs()
+	s := m.GetSettings()
+	var added []string
+	for _, d := range found {
+		exists := false
+		for _, cur := range s.ExtraModelDirectories {
+			if strings.EqualFold(cur, d) {
+				exists = true
+				break
+			}
+		}
+		if !exists && !strings.EqualFold(d, s.ResolveModelsDir()) {
+			s.ExtraModelDirectories = append(s.ExtraModelDirectories, d)
+			added = append(added, d)
+		}
+	}
+	if len(added) > 0 {
+		_ = m.UpdateSettings(s)
+	}
+	return added, nil
+}
+
+func (m *Manager) ProvisionRemoteWorker(host string, agentPort int, pin string) error {
+	client := &http.Client{Timeout: 8 * time.Second}
+	req, err := http.NewRequest("POST", fmt.Sprintf("http://%s:%d/api/worker/install-llama", host, agentPort), bytes.NewReader([]byte("{}")))
+	if err != nil {
+		return err
+	}
+	if pin != "" {
+		req.Header.Set("X-LlamaMesh-Pin", pin)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		raw, _ := io.ReadAll(resp.Body)
+		return fmt.Errorf("worker %s HTTP %d: %s", host, resp.StatusCode, strings.TrimSpace(string(raw)))
+	}
+	return nil
+}
+
+func (m *Manager) TriggerAsyncModelPull(target string) error {
+	m.mu.Lock()
+	if m.DownloadActive {
+		m.mu.Unlock()
+		return fmt.Errorf("another download is already in progress")
+	}
+	m.DownloadActive = true
+	m.DownloadStage = "Connecting to Hugging Face..."
+	m.DownloadProgress = 1
+	m.DownloadError = ""
+	destDir := m.Settings.ResolveModelsDir()
+	m.mu.Unlock()
+
+	go func() {
+		savedPath, err := hub.DownloadGguf(target, destDir, func(stage string, pct int) {
+			m.mu.Lock()
+			m.DownloadStage = stage
+			m.DownloadProgress = pct
+			m.mu.Unlock()
+		})
+		m.mu.Lock()
+		m.DownloadActive = false
+		if err != nil {
+			m.DownloadError = err.Error()
+			m.DownloadStage = "Failed: " + err.Error()
+		} else {
+			m.DownloadStage = "Model Ready: " + filepath.Base(savedPath)
+			m.DownloadProgress = 100
+			m.Settings.SelectedModelPath = savedPath
+			_ = m.Settings.Save()
+		}
+		m.mu.Unlock()
+	}()
+	return nil
+}
+
+func (m *Manager) WaitForCoordinatorReady(maxWait time.Duration) error {
+	deadline := time.Now().Add(maxWait)
+	port := m.GetSettings().CoordinatorPort
+	client := &http.Client{Timeout: 1500 * time.Millisecond}
+	for time.Now().Before(deadline) {
+		if !m.IsCoordinatorRunning() {
+			return fmt.Errorf("coordinator stopped during model load — check Logs tab for details")
+		}
+		resp, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/health", port))
+		if err == nil {
+			_ = resp.Body.Close()
+			if resp.StatusCode == 200 {
+				return nil
+			}
+		}
+		time.Sleep(750 * time.Millisecond)
+	}
+	return fmt.Errorf("coordinator is still loading weights after %v — try again in a few seconds", maxWait)
+}
+
+func (m *Manager) RunBenchmark() (map[string]any, error) {
+	if !m.IsCoordinatorRunning() {
+		return nil, fmt.Errorf("start the Coordinator first before running a benchmark")
+	}
+	if err := m.WaitForCoordinatorReady(90 * time.Second); err != nil {
+		return nil, err
+	}
+	s := m.GetSettings()
+	payload, _ := json.Marshal(map[string]any{
+		"messages":    []map[string]string{{"role": "user", "content": "Count from 1 to 20 separated by spaces and nothing else."}},
+		"max_tokens":  48,
+		"temperature": 0.0,
+	})
+	t0 := time.Now()
+	client := &http.Client{Timeout: 2 * time.Minute}
+	resp, err := client.Post(fmt.Sprintf("http://127.0.0.1:%d/v1/chat/completions", s.CoordinatorPort), "application/json", bytes.NewReader(payload))
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != 200 {
+		return nil, fmt.Errorf("HTTP %d: %s", resp.StatusCode, string(raw))
+	}
+	elapsed := time.Since(t0).Seconds()
+	var parsed struct {
+		Usage struct {
+			PromptTokens     int `json:"prompt_tokens"`
+			CompletionTokens int `json:"completion_tokens"`
+		} `json:"usage"`
+	}
+	_ = json.Unmarshal(raw, &parsed)
+	toks := parsed.Usage.CompletionTokens
+	if toks <= 0 {
+		toks = 25
+	}
+	tps := 0.0
+	if elapsed > 0 {
+		tps = float64(int((float64(toks)/elapsed)*10)) / 10.0
+	}
+	workers := m.Discovery.ListNodes(&s)
+	activeWorkers := 0
+	for _, w := range workers {
+		if w.RpcPortReachable {
+			activeWorkers++
+		}
+	}
+	return map[string]any{
+		"tokensGenerated": toks,
+		"elapsedSec":      float64(int(elapsed*100)) / 100.0,
+		"tokensPerSec":    tps,
+		"activeWorkers":   activeWorkers,
+	}, nil
 }
 
 func (m *Manager) checkPin(r *http.Request) bool {

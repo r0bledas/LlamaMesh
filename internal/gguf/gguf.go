@@ -20,24 +20,43 @@ const ggufMagic uint32 = 0x46554747 // "GGUF" LE
 var quantRegex = regexp.MustCompile(`(?i)(I?Q[0-9]+_[A-Z0-9_]+|Q[0-9]+_[0-9]|BF16|F16|F32|MXFP4)`)
 
 func ScanDirectory(dir string, includeMmproj bool) []models.GgufModelInfo {
+	return ScanDirectories([]string{dir}, includeMmproj)
+}
+
+func ScanDirectories(dirs []string, includeMmproj bool) []models.GgufModelInfo {
 	var list []models.GgufModelInfo
-	_ = filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return nil
+	seen := map[string]bool{}
+	for _, dir := range dirs {
+		if strings.TrimSpace(dir) == "" {
+			continue
 		}
-		if !strings.HasSuffix(strings.ToLower(d.Name()), ".gguf") {
+		_ = filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return nil
+			}
+			if !strings.HasSuffix(strings.ToLower(d.Name()), ".gguf") {
+				return nil
+			}
+			abs, err := filepath.Abs(path)
+			if err != nil {
+				abs = path
+			}
+			key := strings.ToLower(abs)
+			if seen[key] {
+				return nil
+			}
+			info, ok := InspectFile(abs)
+			if !ok {
+				return nil
+			}
+			seen[key] = true
+			if !includeMmproj && info.IsMmproj {
+				return nil
+			}
+			list = append(list, info)
 			return nil
-		}
-		info, ok := InspectFile(path)
-		if !ok {
-			return nil
-		}
-		if !includeMmproj && info.IsMmproj {
-			return nil
-		}
-		list = append(list, info)
-		return nil
-	})
+		})
+	}
 	sort.Slice(list, func(i, j int) bool {
 		if list[i].SizeBytes != list[j].SizeBytes {
 			return list[i].SizeBytes < list[j].SizeBytes
@@ -45,6 +64,34 @@ func ScanDirectory(dir string, includeMmproj bool) []models.GgufModelInfo {
 		return strings.ToLower(list[i].FileName) < strings.ToLower(list[j].FileName)
 	})
 	return list
+}
+
+func ExportCatalog(list []models.GgufModelInfo, format string) string {
+	switch strings.ToLower(format) {
+	case "csv":
+		var sb strings.Builder
+		sb.WriteString("filename,size_gb,quantization,architecture,layers,context_length,path\n")
+		for _, m := range list {
+			sb.WriteString(fmt.Sprintf("%q,%.2f,%s,%s,%d,%d,%q\n",
+				m.FileName, m.SizeGb, m.Quantization, m.Architecture, m.BlockCount, m.ContextLength, m.FilePath))
+		}
+		return sb.String()
+	case "md", "markdown":
+		var sb strings.Builder
+		sb.WriteString("| File | Size (GB) | Quant | Arch | Layers | Context |\n|---|---:|---|---|---:|---:|\n")
+		for _, m := range list {
+			sb.WriteString(fmt.Sprintf("| %s | %.2f | %s | %s | %d | %d |\n",
+				m.FileName, m.SizeGb, m.Quantization, m.Architecture, m.BlockCount, m.ContextLength))
+		}
+		return sb.String()
+	default:
+		var sb strings.Builder
+		for i, m := range list {
+			sb.WriteString(fmt.Sprintf("%d. %s (%.2f GB | %s | %s | %d layers | ctx %d) -> %s\n",
+				i+1, m.FileName, m.SizeGb, m.Quantization, m.Architecture, m.BlockCount, m.ContextLength, m.FilePath))
+		}
+		return sb.String()
+	}
 }
 
 func InspectFile(path string) (models.GgufModelInfo, bool) {
@@ -200,18 +247,37 @@ func BuildPlan(
 	plan.RequiredTotalMb = plan.WeightsMb + plan.KvCacheMb + plan.ComputeOverheadMb
 	plan.Fits = plan.TotalClusterMb >= plan.RequiredTotalMb
 
-	for _, w := range active {
-		host := w.PrimaryIP
-		if host == "" {
-			host = w.TailscaleIP
-		}
-		plan.Allocations = append(plan.Allocations, models.NodeAllocationSlice{
-			Name:          w.NodeName,
-			Endpoint:      fmt.Sprintf("%s:%d", host, w.RpcPort),
-			ContributedMb: max64(256, w.SafeRpcMemoryMb),
-		})
+	mode := strings.ToLower(strings.TrimSpace(s.RoutingMode))
+	if mode == "" {
+		mode = "smart"
 	}
-	if s.IncludeCoordinatorCompute || len(plan.Allocations) == 0 {
+	fitsLocally := plan.RequiredTotalMb <= int64(float64(coordMb)*0.88)
+	useMesh := len(active) > 0 && mode != "local-only"
+	if mode == "smart" && fitsLocally && len(active) > 0 {
+		useMesh = false
+		plan.RoutingUsed = "local-smart"
+		plan.Suggestions = append(plan.Suggestions,
+			"SMART ROUTING: Model fits comfortably on Coordinator alone — skipping network RPC for 3-5x faster tok/s (switch Routing Mode to Force Mesh to test distributed splitting).")
+	} else if useMesh {
+		plan.RoutingUsed = "distributed-mesh"
+	} else {
+		plan.RoutingUsed = "local-only"
+	}
+
+	if useMesh {
+		for _, w := range active {
+			host := w.PrimaryIP
+			if host == "" {
+				host = w.TailscaleIP
+			}
+			plan.Allocations = append(plan.Allocations, models.NodeAllocationSlice{
+				Name:          w.NodeName,
+				Endpoint:      fmt.Sprintf("%s:%d", host, w.RpcPort),
+				ContributedMb: max64(256, w.SafeRpcMemoryMb),
+			})
+		}
+	}
+	if s.IncludeCoordinatorCompute || len(plan.Allocations) == 0 || !useMesh {
 		plan.Allocations = append(plan.Allocations, models.NodeAllocationSlice{
 			Name:          local.NodeName + " (Coordinator)",
 			Endpoint:      "local",
@@ -233,7 +299,7 @@ func BuildPlan(
 		splitParts = append(splitParts, strconv.FormatFloat(w, 'f', -1, 64))
 	}
 
-	if len(active) > 0 {
+	if useMesh {
 		var eps []string
 		for _, w := range active {
 			host := w.PrimaryIP

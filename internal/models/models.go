@@ -15,7 +15,9 @@ type ClusterSettings struct {
 	NodeID                    string             `json:"nodeId"`
 	NodeName                  string             `json:"nodeName"`
 	ModelsDirectory           string             `json:"modelsDirectory"`
+	ExtraModelDirectories     []string           `json:"extraModelDirectories"`
 	LlamaBinDirectory         string             `json:"llamaBinDirectory"`
+	RoutingMode               string             `json:"routingMode"` // "smart", "always-mesh", "local-only"
 	CoordinatorHost           string             `json:"coordinatorHost"`
 	CoordinatorPort           int                `json:"coordinatorPort"`
 	AgentPort                 int                `json:"agentPort"`
@@ -115,6 +117,7 @@ type ClusterFitPlan struct {
 	CoordinatorAvailableMb int64                 `json:"coordinatorAvailableMb"`
 	WorkersPooledMb        int64                 `json:"workersPooledMb"`
 	TotalClusterMb         int64                 `json:"totalClusterMb"`
+	RoutingUsed            string                `json:"routingUsed"`
 	RpcEndpointsArg        string                `json:"rpcEndpointsArg"`
 	TensorSplitArg         string                `json:"tensorSplitArg"`
 	ResolvedCommandLine    string                `json:"resolvedCommandLine"`
@@ -155,7 +158,9 @@ func DefaultSettings() ClusterSettings {
 		NodeID:                    hex.EncodeToString(b),
 		NodeName:                  host,
 		ModelsDirectory:           "models",
+		ExtraModelDirectories:     []string{},
 		LlamaBinDirectory:         "llama.cpp",
+		RoutingMode:               "smart",
 		CoordinatorHost:           "0.0.0.0",
 		CoordinatorPort:           8080,
 		AgentPort:                 50050,
@@ -221,6 +226,12 @@ func LoadSettings() ClusterSettings {
 		if json.Unmarshal(raw, &s) == nil {
 			if s.SavedWorkers == nil {
 				s.SavedWorkers = []SavedWorkerEntry{}
+			}
+			if s.ExtraModelDirectories == nil {
+				s.ExtraModelDirectories = []string{}
+			}
+			if s.RoutingMode == "" {
+				s.RoutingMode = "smart"
 			}
 			return s
 		}

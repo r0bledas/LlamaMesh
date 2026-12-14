@@ -17,6 +17,7 @@ import (
 	"github.com/r0bledas/LlamaMesh/internal/binaries"
 	"github.com/r0bledas/LlamaMesh/internal/doctor"
 	"github.com/r0bledas/LlamaMesh/internal/gguf"
+	"github.com/r0bledas/LlamaMesh/internal/hub"
 	"github.com/r0bledas/LlamaMesh/internal/models"
 	"github.com/r0bledas/LlamaMesh/internal/runtime"
 	"github.com/r0bledas/LlamaMesh/internal/sysinfo"
@@ -87,16 +88,68 @@ func main() {
 
 	case "models":
 		s := mgr.GetSettings()
-		list := gguf.ScanDirectory(s.ResolveModelsDir(), false)
+		list := gguf.ScanDirectories(runtime.AllModelDirs(&s), false)
 		if hasFlag(rest, "--json") {
 			printJson(list)
 			return
 		}
-		fmt.Printf("MODELS DIRECTORY: %s (%d GGUF files)\n", s.ResolveModelsDir(), len(list))
+		fmt.Printf("MODELS CATALOG (%d GGUF files across %d folder(s))\n", len(list), len(runtime.AllModelDirs(&s)))
 		for i, m := range list {
 			fmt.Printf("  %d. %s (%.2f GB | %s | arch=%s | layers=%d | ctx=%d)\n",
 				i+1, m.FileName, m.SizeGb, m.Quantization, m.Architecture, m.BlockCount, m.ContextLength)
 		}
+
+	case "export-catalog":
+		s := mgr.GetSettings()
+		list := gguf.ScanDirectories(runtime.AllModelDirs(&s), false)
+		format := flagValue(rest, "--format")
+		if format == "" {
+			format = "txt"
+		}
+		if strings.EqualFold(format, "json") {
+			printJson(list)
+			return
+		}
+		fmt.Print(gguf.ExportCatalog(list, format))
+
+	case "pull":
+		s := mgr.GetSettings()
+		if len(rest) == 0 || hasFlag(rest, "--list") {
+			fmt.Println("CURATED STARTER GGUF PRESETS (run 'llamamesh pull <id>' or pass any https://.../*.gguf URL):")
+			for _, p := range hub.Presets() {
+				fmt.Printf("  %-14s | %5.2f GB | %s — %s\n", p.ID, p.SizeGb, p.Title, p.Recommended)
+			}
+			return
+		}
+		saved, err := hub.DownloadGguf(rest[0], s.ResolveModelsDir(), func(st string, pct int) {
+			fmt.Printf("\r%-72s [%3d%%]", st, pct)
+		})
+		fmt.Println()
+		if err != nil {
+			fatalf("Pull failed: %v", err)
+		}
+		fmt.Printf("Model ready: %s\n", saved)
+
+	case "import-dirs":
+		added, err := mgr.AutoImportExternalModelDirs()
+		if err != nil {
+			fatalf("Import failed: %v", err)
+		}
+		if len(added) == 0 {
+			fmt.Println("No new external GGUF directories found (checked LM Studio, Downloads, etc.).")
+		} else {
+			fmt.Printf("Linked %d external GGUF folder(s) zero-copy:\n", len(added))
+			for _, d := range added {
+				fmt.Printf("  + %s\n", d)
+			}
+		}
+
+	case "bench", "benchmark":
+		res, err := mgr.RunBenchmark()
+		if err != nil {
+			fatalf("Benchmark failed: %v", err)
+		}
+		printJson(res)
 
 	case "plan":
 		runPlan(mgr, rest)
@@ -429,8 +482,12 @@ USAGE:
   llamamesh join [--mem MB]       Share this computer as an auto-discovered RPC Worker (1-click)
   llamamesh up [-m file.gguf]     Auto-discover workers, calculate tensor-split, and serve GGUF model
   llamamesh discover [--json]     Scan LAN and Tailscale for active workers and raw RPC nodes
-  llamamesh models [--json]       List and inspect local GGUF models (auto-filters mmproj)
+  llamamesh models [--json]       List local GGUF models across models/ and linked zero-copy folders
+  llamamesh pull [preset|url]     Download a curated starter GGUF model or direct Hugging Face .gguf URL
+  llamamesh import-dirs           Zero-copy link existing GGUF folders (LM Studio, Downloads, etc.)
+  llamamesh export-catalog        Export GGUF catalog (--format txt|csv|md|json)
   llamamesh plan [-m file.gguf]   Check if a model fits in pooled RAM and preview exact CLI flags
+  llamamesh bench                 Benchmark active cluster tokens/sec and latency
   llamamesh doctor [--fix]        Run 8 pre-flight checks and auto-fix firewall / missing binaries
   llamamesh install-llama         Auto-download latest official llama.cpp for this OS/GPU
   llamamesh prompt "<text>"       Send a completion prompt to the active Coordinator

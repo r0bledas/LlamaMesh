@@ -69,6 +69,55 @@ func StartServer(mgr *runtime.Manager, bindAll bool) (string, error) {
 		writeJson(w, 200, map[string]any{"ok": true})
 	})
 
+	mux.HandleFunc("/api/pull-model", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Target string `json:"target"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Target == "" {
+			writeJson(w, 400, map[string]string{"error": "Specify preset ID or .gguf URL"})
+			return
+		}
+		if err := mgr.TriggerAsyncModelPull(req.Target); err != nil {
+			writeJson(w, 409, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJson(w, 200, map[string]any{"ok": true})
+	})
+
+	mux.HandleFunc("/api/import-external-dirs", func(w http.ResponseWriter, r *http.Request) {
+		added, err := mgr.AutoImportExternalModelDirs()
+		if err != nil {
+			writeJson(w, 500, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJson(w, 200, map[string]any{"ok": true, "added": added})
+	})
+
+	mux.HandleFunc("/api/provision-worker", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Host      string `json:"host"`
+			AgentPort int    `json:"agentPort"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			writeJson(w, 400, map[string]string{"error": err.Error()})
+			return
+		}
+		if err := mgr.ProvisionRemoteWorker(req.Host, req.AgentPort, mgr.GetSettings().AuthPin); err != nil {
+			writeJson(w, 500, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJson(w, 200, map[string]any{"ok": true})
+	})
+
+	mux.HandleFunc("/api/benchmark", func(w http.ResponseWriter, r *http.Request) {
+		res, err := mgr.RunBenchmark()
+		if err != nil {
+			writeJson(w, 400, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJson(w, 200, res)
+	})
+
 	mux.HandleFunc("/api/local-worker/start", func(w http.ResponseWriter, r *http.Request) {
 		if err := mgr.StartWorker(true); err != nil {
 			writeJson(w, 500, map[string]string{"error": err.Error()})
@@ -131,6 +180,10 @@ func StartServer(mgr *runtime.Manager, bindAll bool) (string, error) {
 		cur := mgr.GetSettings()
 		if !mgr.IsCoordinatorRunning() {
 			writeJson(w, 400, map[string]string{"error": "Coordinator is not running. Start it on the CLUSTER tab first."})
+			return
+		}
+		if err := mgr.WaitForCoordinatorReady(90 * time.Second); err != nil {
+			writeJson(w, 503, map[string]string{"error": err.Error()})
 			return
 		}
 		var req struct {

@@ -176,6 +176,7 @@
     </div>
     <div class="tabs">
       <button class="btn active" data-tab="dashboard" type="button">CLUSTER</button>
+      <button class="btn" data-tab="hub" type="button">MODELS HUB</button>
       <button class="btn" data-tab="chat" type="button">CHAT</button>
       <button class="btn" data-tab="settings" type="button">SETTINGS</button>
       <button class="btn" data-tab="doctor" type="button">DOCTOR</button>
@@ -244,6 +245,15 @@
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:2px;">
               <button class="btn btn-invert" id="toggleCoordBtn" type="button">START CLUSTER &amp; SERVE</button>
               <button class="btn" id="jumpChatBtn" type="button">OPEN CHAT &gt;</button>
+              <button class="btn" id="benchBtn" type="button">BENCHMARK</button>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid #222;padding-top:8px;margin-top:2px;">
+              <span style="font-size:10px;color:var(--muted);">ROUTING POLICY</span>
+              <select id="routingModeSel" class="select" style="height:24px;font-size:10px;">
+                <option value="smart">SMART (LOCAL IF FITS, MESH IF LARGE)</option>
+                <option value="always-mesh">FORCE DISTRIBUTED MESH</option>
+                <option value="local-only">LOCAL COORDINATOR ONLY</option>
+              </select>
             </div>
           </div>
         </div>
@@ -280,6 +290,37 @@
         </div>
         <div class="panel-body">
           <div class="cmd-box" id="resolvedCmdBox">llama-server ...</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span style="font-size:10px;color:var(--muted);">RUN ON ANY HELPER COMPUTER TO JOIN THIS MESH:</span>
+            <code id="joinOneLiner" style="background:#000;border:1px solid #333;padding:3px 8px;">llamamesh join</code>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: MODELS HUB -->
+    <section id="tab-hub" class="hidden">
+      <div class="panel">
+        <div class="panel-head">
+          <span>ZERO-COPY EXISTING FOLDERS // LM STUDIO &amp; DOWNLOADS</span>
+          <button class="btn btn-invert btn-sm" id="linkExternalBtn" type="button">AUTO-LINK EXISTING FOLDERS</button>
+        </div>
+        <div class="panel-body">
+          <div style="color:var(--muted);">Already have GGUF files in LM Studio or Downloads? Link them in-place with zero file copying.</div>
+          <div id="externalDirsBox" style="font-size:11px;"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <span>DOWNLOAD CURATED STARTER GGUF MODELS (RESUMABLE)</span>
+        </div>
+        <div class="panel-body">
+          <div class="nodes-grid" id="presetsGrid"></div>
+          <div style="border-top:1px solid #222;padding-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+            <input id="customHfUrlInp" class="input" style="flex:1;" placeholder="Paste any Hugging Face .gguf URL (blob or resolve links both work)...">
+            <button class="btn btn-invert" id="pullCustomUrlBtn" type="button">PULL GGUF</button>
+          </div>
         </div>
       </div>
     </section>
@@ -400,7 +441,7 @@
     });
     function switchTab(tab) {
       document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-      ['dashboard','chat','settings','doctor','logs'].forEach(t => {
+      ['dashboard','hub','chat','settings','doctor','logs'].forEach(t => {
         document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
       });
       if (tab === 'doctor') runDoctor(false);
@@ -437,19 +478,25 @@
       document.getElementById('topNodeLabel').textContent =
         `// ${loc.nodeName} (${loc.primaryIp}) • ${loc.platformTag.toUpperCase()} • ${bins.versionTag}`;
 
-      // Missing binaries banner
+      // Missing binaries or active download banner
       const needBins = !bins.rpcServerPath && !bins.llamaServerPath;
       const banner = document.getElementById('missingBinBanner');
       banner.classList.toggle('hidden', !needBins && !dl.active);
       if (dl.active) {
+        document.getElementById('dlBadge').textContent = dl.progress + '%';
         document.getElementById('dlStatusText').textContent = dl.stage + ' (' + dl.progress + '%)';
         document.getElementById('dlBarWrap').classList.remove('hidden');
         document.getElementById('dlBarFill').style.width = dl.progress + '%';
         document.getElementById('autoInstallBtn').disabled = true;
       } else {
+        document.getElementById('dlBadge').textContent = 'REQUIRED';
         document.getElementById('autoInstallBtn').disabled = false;
         document.getElementById('dlBarWrap').classList.add('hidden');
       }
+      document.getElementById('routingModeSel').value = state.settings.routingMode || 'smart';
+      document.getElementById('joinOneLiner').textContent = state.settings.authPin
+        ? `llamamesh join --pin "${state.settings.authPin}"`
+        : 'llamamesh join';
 
       // Worker panel
       const wBadge = document.getElementById('workerBadge');
@@ -509,12 +556,33 @@
             <div class="kv-row"><span>SAFE RAM SHARE</span><strong>${w.safeRpcMemoryMb} MB</strong></div>
             <div class="kv-row"><span>PLATFORM / LATENCY</span><strong>${esc(w.platformTag)} • ${w.latencyMs >= 0 ? w.latencyMs + ' ms' : '--'}</strong></div>
             ${!w.isRawRpcOnly && w.agentPort > 0 ? `
-            <div style="display:flex;gap:6px;margin-top:4px;">
+            <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap;">
               <button class="btn btn-sm" onclick="remoteWorker('${esc(w.primaryIp)}', ${w.agentPort}, true)">START RPC</button>
               <button class="btn btn-sm" onclick="remoteWorker('${esc(w.primaryIp)}', ${w.agentPort}, false)">STOP RPC</button>
+              ${w.llamaVersion === 'not installed' ? `<button class="btn btn-invert btn-sm" onclick="provisionWorker('${esc(w.primaryIp)}', ${w.agentPort})">INSTALL LLAMA.CPP</button>` : ''}
             </div>` : ''}
           </div>
         `).join('');
+      }
+
+      // Hub presets & detected folders
+      const pg = document.getElementById('presetsGrid');
+      if (pg && !pg.dataset.built && state.presets) {
+        pg.dataset.built = '1';
+        pg.innerHTML = state.presets.map(p => `
+          <div class="node-card">
+            <strong>${esc(p.title)}</strong>
+            <div class="kv-row"><span>SIZE</span><strong>${p.sizeGb} GB</strong></div>
+            <div style="color:var(--muted);font-size:10px;">${esc(p.recommended)}</div>
+            <button class="btn btn-sm" onclick="pullModel('${esc(p.id)}')">DOWNLOAD PRESET</button>
+          </div>
+        `).join('');
+      }
+      const extBox = document.getElementById('externalDirsBox');
+      if (extBox) {
+        const linked = state.settings.extraModelDirectories || [];
+        const det = state.detectedExternal || [];
+        extBox.textContent = `Linked extra folders: ${linked.length ? linked.join(', ') : 'none'} | Detected on disk: ${det.length ? det.join(', ') : 'none'}`;
       }
 
       if (!window.__settingsLoaded) {
@@ -547,6 +615,47 @@
         setTimeout(pollStatus, 500);
       } catch (e) { toast(e.message); }
     };
+    window.provisionWorker = async (host, agentPort) => {
+      try {
+        await api('/api/provision-worker', 'POST', { host, agentPort });
+        toast('REMOTE WORKER DOWNLOADING LLAMA.CPP...');
+      } catch (e) { toast(e.message); }
+    };
+    window.pullModel = async (target) => {
+      try {
+        await api('/api/pull-model', 'POST', { target });
+        switchTab('dashboard');
+        toast('PULLING GGUF MODEL...');
+        pollStatus();
+      } catch (e) { toast(e.message); }
+    };
+
+    document.getElementById('pullCustomUrlBtn').addEventListener('click', () => {
+      const u = document.getElementById('customHfUrlInp').value.trim();
+      if (!u) return toast('PASTE A .GGUF URL');
+      window.pullModel(u);
+    });
+    document.getElementById('linkExternalBtn').addEventListener('click', async () => {
+      try {
+        const res = await api('/api/import-external-dirs', 'POST', {});
+        document.getElementById('modelSelect').dataset.sig = '';
+        toast(res.added && res.added.length ? `LINKED ${res.added.length} FOLDER(S)` : 'NO NEW GGUF FOLDERS FOUND');
+        pollStatus();
+      } catch (e) { toast(e.message); }
+    });
+    document.getElementById('routingModeSel').addEventListener('change', async (e) => {
+      if (!state) return;
+      state.settings.routingMode = e.target.value;
+      await api('/api/settings', 'POST', state.settings);
+      pollStatus();
+    });
+    document.getElementById('benchBtn').addEventListener('click', async () => {
+      toast('RUNNING CLUSTER BENCHMARK...');
+      try {
+        const res = await api('/api/benchmark', 'POST', {});
+        toast(`BENCHMARK: ${res.tokensPerSec} tok/s (${res.tokensGenerated} tok in ${res.elapsedSec}s across ${res.activeWorkers} worker(s))`);
+      } catch (e) { toast(e.message); }
+    });
 
     document.getElementById('autoInstallBtn').addEventListener('click', async () => {
       try { await api('/api/install-llama', 'POST', {}); toast('DOWNLOADING LLAMA.CPP...'); pollStatus(); }
