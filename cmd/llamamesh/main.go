@@ -1,0 +1,483 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/signal"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/r0bledas/LlamaMesh/internal/binaries"
+	"github.com/r0bledas/LlamaMesh/internal/doctor"
+	"github.com/r0bledas/LlamaMesh/internal/gguf"
+	"github.com/r0bledas/LlamaMesh/internal/models"
+	"github.com/r0bledas/LlamaMesh/internal/runtime"
+	"github.com/r0bledas/LlamaMesh/internal/sysinfo"
+	"github.com/r0bledas/LlamaMesh/internal/webui"
+)
+
+func main() {
+	settings := models.LoadSettings()
+	mgr := runtime.NewManager(settings)
+
+	sigCh := make(chan os.Signal, 1)
+	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
+	go func() {
+		<-sigCh
+		mgr.Shutdown()
+		os.Exit(0)
+	}()
+
+	args := os.Args[1:]
+	if len(args) == 0 {
+		// If launched by double-click without interactive terminal stdin, open GUI directly
+		if !isInteractiveStdin() {
+			runGui(mgr, false, true)
+			return
+		}
+		runWizard(mgr)
+		return
+	}
+
+	cmd := strings.ToLower(args[0])
+	rest := args[1:]
+
+	switch cmd {
+	case "gui", "--gui":
+		bindAll := hasFlag(rest, "--bind-all")
+		noOpen := hasFlag(rest, "--no-open")
+		runGui(mgr, bindAll, !noOpen)
+
+	case "wizard":
+		runWizard(mgr)
+
+	case "join", "worker":
+		runJoinWorker(mgr, rest)
+
+	case "up", "serve", "coordinator":
+		runUpCoordinator(mgr, rest)
+
+	case "discover", "scan":
+		s := mgr.GetSettings()
+		nodes := mgr.Discovery.ActiveScan(&s)
+		if hasFlag(rest, "--json") {
+			printJson(nodes)
+			return
+		}
+		fmt.Printf("LLAMAMESH DISCOVERY // %d REMOTE NODE(S) FOUND\n", len(nodes))
+		if len(nodes) == 0 {
+			fmt.Println("  No workers detected yet. Run 'llamamesh join' on another computer on LAN or Tailscale.")
+			return
+		}
+		for i, n := range nodes {
+			state := "IDLE AGENT"
+			if n.RpcPortReachable {
+				state = "RPC READY"
+			}
+			fmt.Printf("  %d. %-20s | %s:%d | %-10s | Safe RAM: %d MB | %.1f ms\n",
+				i+1, n.NodeName, n.PrimaryIP, n.RpcPort, state, n.SafeRpcMemoryMb, n.LatencyMs)
+		}
+
+	case "models":
+		s := mgr.GetSettings()
+		list := gguf.ScanDirectory(s.ResolveModelsDir(), false)
+		if hasFlag(rest, "--json") {
+			printJson(list)
+			return
+		}
+		fmt.Printf("MODELS DIRECTORY: %s (%d GGUF files)\n", s.ResolveModelsDir(), len(list))
+		for i, m := range list {
+			fmt.Printf("  %d. %s (%.2f GB | %s | arch=%s | layers=%d | ctx=%d)\n",
+				i+1, m.FileName, m.SizeGb, m.Quantization, m.Architecture, m.BlockCount, m.ContextLength)
+		}
+
+	case "plan":
+		runPlan(mgr, rest)
+
+	case "doctor":
+		fix := hasFlag(rest, "--fix")
+		items := doctor.Run(mgr, fix)
+		if hasFlag(rest, "--json") {
+			printJson(items)
+			return
+		}
+		fmt.Println("LLAMAMESH PRE-FLIGHT DOCTOR")
+		for _, it := range items {
+			fmt.Printf("  [%-4s] %s — %s\n", it.Status, it.Title, it.Detail)
+			if it.FixHint != "" && it.Status != "PASS" {
+				fmt.Printf("         FIX: %s\n", it.FixHint)
+			}
+		}
+
+	case "install-llama", "update-llama":
+		s := mgr.GetSettings()
+		binDir := s.ResolveLlamaBinDir()
+		if archPath := flagValue(rest, "--from-archive"); archPath != "" {
+			fmt.Printf("Importing offline llama.cpp archive %s into %s...\n", archPath, binDir)
+			if err := binaries.ImportArchive(archPath, binDir); err != nil {
+				fatalf("Import failed: %v", err)
+			}
+			res := binaries.Inspect(binDir)
+			fmt.Printf("Installed: rpc-server=%s | llama-server=%s\n", res.RpcServerPath, res.LlamaServerPath)
+			return
+		}
+		backend := flagValue(rest, "--backend")
+		res, err := binaries.DownloadAndInstall(binDir, backend, func(stage string, pct int) {
+			fmt.Printf("\r%-68s [%3d%%]", stage, pct)
+		})
+		fmt.Println()
+		if err != nil {
+			fatalf("Auto-install failed: %v", err)
+		}
+		fmt.Printf("Ready: %s\n  rpc-server   : %s\n  llama-server : %s\n", res.VersionTag, res.RpcServerPath, res.LlamaServerPath)
+
+	case "prompt":
+		if len(rest) == 0 {
+			fatalf("Usage: llamamesh prompt \"Your question here\"")
+		}
+		runSinglePrompt(mgr.GetSettings(), strings.Join(rest, " "))
+
+	case "status":
+		if hasFlag(rest, "--json") {
+			printJson(mgr.StatusSummary())
+			return
+		}
+		s := mgr.GetSettings()
+		bins := binaries.Inspect(s.ResolveLlamaBinDir())
+		loc := sysinfo.BuildLocalTelemetry(&s, false, bins.VersionTag)
+		fmt.Printf("LlamaMesh v%s (%s)\n", models.Version, loc.PlatformTag)
+		fmt.Printf("  Node       : %s (%s)\n", loc.NodeName, loc.PrimaryIP)
+		fmt.Printf("  Tailscale  : %s\n", emptyDash(loc.TailscaleIP))
+		fmt.Printf("  Memory     : %d MB free / %d MB total (Safe Worker Share: %d MB)\n", loc.AvailableRamMb, loc.TotalRamMb, loc.SafeRpcMemoryMb)
+		fmt.Printf("  GPU        : %s\n", loc.GpuSummary)
+		fmt.Printf("  llama.cpp  : %s\n", bins.VersionTag)
+		fmt.Printf("  Settings   : %s\n", models.SettingsPath())
+
+	case "version", "--version", "-v":
+		fmt.Printf("llamamesh %s (%s)\n", models.Version, sysinfo.PlatformTag())
+
+	case "help", "--help", "-h":
+		printHelp()
+
+	default:
+		fmt.Fprintf(os.Stderr, "Unknown command: %s\n\n", cmd)
+		printHelp()
+		os.Exit(1)
+	}
+}
+
+func runGui(mgr *runtime.Manager, bindAll bool, openBrowser bool) {
+	if err := mgr.StartAgentServer(); err != nil {
+		fmt.Fprintf(os.Stderr, "[WARN] Agent port notice: %v\n", err)
+	}
+	url, err := webui.StartServer(mgr, bindAll)
+	if err != nil {
+		fatalf("Failed starting Web Studio: %v", err)
+	}
+	s := mgr.GetSettings()
+	prim, _, _ := sysinfo.GetLocalIPv4s()
+	fmt.Printf("LLAMAMESH STUDIO LIVE\n")
+	fmt.Printf("  Local UI   : %s\n", url)
+	if bindAll {
+		fmt.Printf("  LAN UI     : http://%s:%d\n", prim, s.WebGuiPort)
+	}
+	fmt.Printf("  Agent/UDP  : :%d (TCP) / :%d (UDP Discovery)\n", s.AgentPort, s.DiscoveryPort)
+	fmt.Println("  Press Ctrl+C to stop.")
+	if openBrowser {
+		sysinfo.OpenBrowser(url)
+	}
+	select {}
+}
+
+func runJoinWorker(mgr *runtime.Manager, args []string) {
+	s := mgr.GetSettings()
+	if pin := flagValue(args, "--pin"); pin != "" {
+		s.AuthPin = pin
+	}
+	if memStr := flagValue(args, "--mem"); memStr != "" {
+		if mb, err := strconv.ParseInt(memStr, 10, 64); err == nil && mb >= 256 {
+			s.WorkerMaxMemoryMb = mb
+		}
+	}
+	_ = mgr.UpdateSettings(s)
+
+	if err := mgr.StartAgentServer(); err != nil {
+		fmt.Fprintf(os.Stderr, "[WARN] Agent listener notice: %v\n", err)
+	}
+	fmt.Println("Starting LlamaMesh Worker (auto-downloading llama.cpp if needed)...")
+	if err := mgr.StartWorker(true); err != nil {
+		fatalf("Worker failed: %v", err)
+	}
+
+	prim, ts, _ := sysinfo.GetLocalIPv4s()
+	_, avail := sysinfo.GetMemoryMb()
+	safe := sysinfo.ComputeSafeRpcMemoryMb(avail, &s)
+	fmt.Println("WORKER ONLINE — BROADCASTING TO MESH AUTOMATICALLY")
+	fmt.Printf("  Node Name  : %s\n", s.NodeName)
+	fmt.Printf("  LAN RPC    : %s:%d\n", prim, s.RpcPort)
+	if ts != "" {
+		fmt.Printf("  Tailscale  : %s:%d\n", ts, s.RpcPort)
+	}
+	fmt.Printf("  Shared RAM : %d MB (leaves OS cushion)\n", safe)
+	fmt.Println("  Any Coordinator on your network will discover this machine automatically. Press Ctrl+C to leave.")
+	select {}
+}
+
+func runUpCoordinator(mgr *runtime.Manager, args []string) {
+	s := mgr.GetSettings()
+	modelOverride := flagValue(args, "-m")
+	if modelOverride == "" {
+		modelOverride = flagValue(args, "--model")
+	}
+	if ctxStr := flagValue(args, "--ctx"); ctxStr != "" {
+		if c, err := strconv.Atoi(ctxStr); err == nil && c >= 512 {
+			s.Inference.ContextSize = c
+		}
+	}
+	if kv := flagValue(args, "--kv"); kv != "" {
+		s.Inference.KvCacheTypeK = kv
+		s.Inference.KvCacheTypeV = kv
+	}
+	_ = mgr.UpdateSettings(s)
+
+	binDir := s.ResolveLlamaBinDir()
+	bins := binaries.Inspect(binDir)
+	if bins.LlamaServerPath == "" {
+		fmt.Println("llama-server missing — auto-installing official llama.cpp release...")
+		if _, err := binaries.DownloadAndInstall(binDir, "", func(st string, pct int) {
+			fmt.Printf("\r%-65s [%3d%%]", st, pct)
+		}); err != nil {
+			fmt.Println()
+			fatalf("Auto-install failed: %v", err)
+		}
+		fmt.Println()
+	}
+
+	_ = mgr.StartAgentServer()
+	fmt.Println("Scanning LAN & Tailscale for Mesh Workers...")
+	workers := mgr.Discovery.ActiveScan(&s)
+	fmt.Printf("Found %d remote worker(s).\n", len(workers))
+
+	if err := mgr.StartCoordinator(modelOverride); err != nil {
+		fatalf("Coordinator failed: %v", err)
+	}
+	url, _ := webui.StartServer(mgr, false)
+	prim, _, _ := sysinfo.GetLocalIPv4s()
+	fmt.Println("COORDINATOR SERVING DISTRIBUTED CLUSTER")
+	fmt.Printf("  OpenAI API : http://%s:%d/v1\n", prim, s.CoordinatorPort)
+	fmt.Printf("  llama.cpp  : http://127.0.0.1:%d\n", s.CoordinatorPort)
+	if url != "" {
+		fmt.Printf("  Web Studio : %s\n", url)
+	}
+	fmt.Println("  Press Ctrl+C to stop cluster.")
+	select {}
+}
+
+func runPlan(mgr *runtime.Manager, args []string) {
+	s := mgr.GetSettings()
+	bins := binaries.Inspect(s.ResolveLlamaBinDir())
+	local := sysinfo.BuildLocalTelemetry(&s, false, bins.VersionTag)
+	workers := mgr.Discovery.ActiveScan(&s)
+	list := gguf.ScanDirectory(s.ResolveModelsDir(), false)
+
+	var chosen *models.GgufModelInfo
+	if mp := flagValue(args, "-m"); mp != "" {
+		if info, ok := gguf.InspectFile(mp); ok {
+			chosen = &info
+		}
+	} else if len(list) > 0 {
+		chosen = &list[0]
+	}
+
+	exe := bins.LlamaServerPath
+	if exe == "" {
+		exe = "llama-server"
+	}
+	plan := gguf.BuildPlan(chosen, &s, local, workers, exe)
+	if hasFlag(args, "--json") {
+		printJson(plan)
+		return
+	}
+	if chosen == nil {
+		fmt.Println("No .gguf model specified or found in models/ directory. Pass -m path/to/model.gguf.")
+		return
+	}
+	fmt.Printf("CLUSTER MEMORY PLAN // %s (%.2f GB)\n", chosen.FileName, chosen.SizeGb)
+	fmt.Printf("  Required   : %d MB (Weights %d MB + KV %d MB + Overhead %d MB)\n",
+		plan.RequiredTotalMb, plan.WeightsMb, plan.KvCacheMb, plan.ComputeOverheadMb)
+	fmt.Printf("  Safe Pool  : %d MB (Fits: %v)\n", plan.TotalClusterMb, plan.Fits)
+	for _, a := range plan.Allocations {
+		fmt.Printf("  Slice      : %-26s | %-20s | %5d MB (%.1f%%)\n", a.Name, a.Endpoint, a.ContributedMb, a.SplitPercent)
+	}
+	fmt.Printf("  Command    : %s\n", plan.ResolvedCommandLine)
+	for _, w := range plan.Warnings {
+		fmt.Printf("  WARNING    : %s\n", w)
+	}
+	for _, sg := range plan.Suggestions {
+		fmt.Printf("  TIP        : %s\n", sg)
+	}
+}
+
+func runSinglePrompt(s models.ClusterSettings, prompt string) {
+	payload, _ := json.Marshal(map[string]any{
+		"messages":    []map[string]string{{"role": "user", "content": prompt}},
+		"temperature": s.Inference.Temperature,
+	})
+	t0 := time.Now()
+	client := &http.Client{Timeout: 3 * time.Minute}
+	resp, err := client.Post(fmt.Sprintf("http://127.0.0.1:%d/v1/chat/completions", s.CoordinatorPort), "application/json", bytes.NewReader(payload))
+	if err != nil {
+		fatalf("Coordinator not reachable on 127.0.0.1:%d (%v)", s.CoordinatorPort, err)
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	var out struct {
+		Choices []struct {
+			Message struct {
+				Content string `json:"content"`
+			} `json:"message"`
+		} `json:"choices"`
+	}
+	if json.Unmarshal(raw, &out) != nil || len(out.Choices) == 0 {
+		fatalf("Unexpected response: %s", string(raw))
+	}
+	fmt.Println(out.Choices[0].Message.Content)
+	fmt.Printf("\n[Completed in %.2fs]\n", time.Since(t0).Seconds())
+}
+
+func runWizard(mgr *runtime.Manager) {
+	reader := bufio.NewReader(os.Stdin)
+	for {
+		s := mgr.GetSettings()
+		bins := binaries.Inspect(s.ResolveLlamaBinDir())
+		prim, ts, _ := sysinfo.GetLocalIPv4s()
+		_, avail := sysinfo.GetMemoryMb()
+
+		fmt.Println("================================================================")
+		fmt.Printf(" LLAMAMESH v%s // ZERO-CONFIG LLAMA.CPP RPC CLUSTER WIZARD\n", models.Version)
+		fmt.Println("================================================================")
+		fmt.Printf(" Node: %s | LAN: %s | Tailscale: %s | Free RAM: %d MB\n", s.NodeName, prim, emptyDash(ts), avail)
+		fmt.Printf(" llama.cpp Engine: %s\n", bins.VersionTag)
+		fmt.Println("----------------------------------------------------------------")
+		fmt.Println(" [1] Open Visual Web Studio GUI (Recommended for Beginners)")
+		fmt.Println(" [2] Join Mesh as Worker (Share this computer's RAM in 1 click)")
+		fmt.Println(" [3] Start Coordinator & Host Model (Auto-discover all workers)")
+		fmt.Println(" [4] Scan LAN & Tailscale for Active Workers")
+		fmt.Println(" [5] Auto-Install or Update Official llama.cpp Binaries")
+		fmt.Println(" [6] Run Cluster Doctor & Auto-Fix Firewall / Setup")
+		fmt.Println(" [0] Exit")
+		fmt.Print("\nSelect option [0-6]: ")
+
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			return
+		}
+		switch strings.TrimSpace(line) {
+		case "1":
+			runGui(mgr, false, true)
+			return
+		case "2":
+			runJoinWorker(mgr, nil)
+			return
+		case "3":
+			runUpCoordinator(mgr, nil)
+			return
+		case "4":
+			nodes := mgr.Discovery.ActiveScan(&s)
+			fmt.Printf("\nDiscovered %d remote worker(s):\n", len(nodes))
+			for _, n := range nodes {
+				fmt.Printf(" - %s (%s:%d) | Safe RAM: %d MB | RPC Reachable: %v\n",
+					n.NodeName, n.PrimaryIP, n.RpcPort, n.SafeRpcMemoryMb, n.RpcPortReachable)
+			}
+			fmt.Println()
+		case "5":
+			_, err := binaries.DownloadAndInstall(s.ResolveLlamaBinDir(), "", func(st string, pct int) {
+				fmt.Printf("\r%-65s [%3d%%]", st, pct)
+			})
+			fmt.Println()
+			if err != nil {
+				fmt.Printf("Error: %v\n\n", err)
+			} else {
+				fmt.Println("llama.cpp installed successfully.\n")
+			}
+		case "6":
+			items := doctor.Run(mgr, true)
+			fmt.Println()
+			for _, it := range items {
+				fmt.Printf(" [%-4s] %s: %s\n", it.Status, it.Title, it.Detail)
+			}
+			fmt.Println()
+		case "0", "q", "quit", "exit":
+			return
+		}
+	}
+}
+
+func printHelp() {
+	fmt.Printf(`LlamaMesh v%s — Beginner-friendly cross-platform llama.cpp RPC cluster orchestrator
+
+USAGE:
+  llamamesh                       Launch interactive Beginner Terminal Wizard (or GUI on double-click)
+  llamamesh gui [--bind-all]      Open visual Web Studio GUI in default browser
+  llamamesh join [--mem MB]       Share this computer as an auto-discovered RPC Worker (1-click)
+  llamamesh up [-m file.gguf]     Auto-discover workers, calculate tensor-split, and serve GGUF model
+  llamamesh discover [--json]     Scan LAN and Tailscale for active workers and raw RPC nodes
+  llamamesh models [--json]       List and inspect local GGUF models (auto-filters mmproj)
+  llamamesh plan [-m file.gguf]   Check if a model fits in pooled RAM and preview exact CLI flags
+  llamamesh doctor [--fix]        Run 8 pre-flight checks and auto-fix firewall / missing binaries
+  llamamesh install-llama         Auto-download latest official llama.cpp for this OS/GPU
+  llamamesh prompt "<text>"       Send a completion prompt to the active Coordinator
+  llamamesh status [--json]       Show local node hardware, IPs, and binary status
+`, models.Version)
+}
+
+func isInteractiveStdin() bool {
+	fi, err := os.Stdin.Stat()
+	if err != nil {
+		return false
+	}
+	return (fi.Mode() & os.ModeCharDevice) != 0
+}
+
+func hasFlag(args []string, flag string) bool {
+	for _, a := range args {
+		if strings.EqualFold(a, flag) {
+			return true
+		}
+	}
+	return false
+}
+
+func flagValue(args []string, flag string) string {
+	for i := 0; i < len(args)-1; i++ {
+		if strings.EqualFold(args[i], flag) {
+			return args[i+1]
+		}
+	}
+	return ""
+}
+
+func printJson(v any) {
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	_ = enc.Encode(v)
+}
+
+func emptyDash(s string) string {
+	if s == "" {
+		return "-"
+	}
+	return s
+}
+
+func fatalf(format string, args ...any) {
+	fmt.Fprintf(os.Stderr, "ERROR: "+format+"\n", args...)
+	os.Exit(1)
+}

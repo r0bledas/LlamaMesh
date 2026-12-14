@@ -1,0 +1,324 @@
+package discovery
+
+import (
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/r0bledas/LlamaMesh/internal/models"
+	"github.com/r0bledas/LlamaMesh/internal/sysinfo"
+)
+
+type Service struct {
+	mu       sync.RWMutex
+	nodes    map[string]models.NodeTelemetry
+	localID  string
+	stopCh   chan struct{}
+	running  bool
+}
+
+func NewService(localNodeID string) *Service {
+	return &Service{
+		nodes:   make(map[string]models.NodeTelemetry),
+		localID: localNodeID,
+		stopCh:  make(chan struct{}),
+	}
+}
+
+func (s *Service) StartListener(discoveryPort int) error {
+	s.mu.Lock()
+	if s.running {
+		s.mu.Unlock()
+		return nil
+	}
+	s.running = true
+	s.mu.Unlock()
+
+	addr := &net.UDPAddr{IP: net.IPv4zero, Port: discoveryPort}
+	conn, err := net.ListenUDP("udp4", addr)
+	if err != nil {
+		return err
+	}
+
+	go func() {
+		defer conn.Close()
+		buf := make([]byte, 8192)
+		for {
+			select {
+			case <-s.stopCh:
+				return
+			default:
+			}
+			_ = conn.SetReadDeadline(time.Now().Add(1500 * time.Millisecond))
+			n, remote, err := conn.ReadFromUDP(buf)
+			if err != nil {
+				continue
+			}
+			var tele models.NodeTelemetry
+			if json.Unmarshal(buf[:n], &tele) != nil {
+				continue
+			}
+			if tele.Protocol != "LLAMAMESH_V1" || tele.NodeID == "" || tele.NodeID == s.localID {
+				continue
+			}
+			if remote != nil && remote.IP != nil {
+				tele.PrimaryIP = remote.IP.String()
+			}
+			ok, lat := sysinfo.ProbeTcp(tele.PrimaryIP, tele.RpcPort, 300*time.Millisecond)
+			tele.RpcPortReachable = ok
+			if lat >= 0 {
+				tele.LatencyMs = lat
+			}
+			tele.LastSeenUnix = time.Now().Unix()
+			s.Upsert(tele)
+		}
+	}()
+	return nil
+}
+
+func (s *Service) StartBroadcaster(discoveryPort int, buildTelemetry func() models.NodeTelemetry) {
+	go func() {
+		conn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero, Port: 0})
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+
+		ticker := time.NewTicker(2 * time.Second)
+		defer ticker.Stop()
+
+		sendOnce := func() {
+			tele := buildTelemetry()
+			raw, err := json.Marshal(tele)
+			if err != nil {
+				return
+			}
+			targets := []string{fmt.Sprintf("255.255.255.255:%d", discoveryPort)}
+			for _, ipStr := range tele.AllIPs {
+				parts := strings.Split(ipStr, ".")
+				if len(parts) == 4 && parts[0] != "100" && parts[0] != "127" {
+					bcast := fmt.Sprintf("%s.%s.%s.255:%d", parts[0], parts[1], parts[2], discoveryPort)
+					targets = append(targets, bcast)
+				}
+			}
+			for _, t := range targets {
+				if uaddr, err := net.ResolveUDPAddr("udp4", t); err == nil {
+					_, _ = conn.WriteToUDP(raw, uaddr)
+				}
+			}
+		}
+
+		sendOnce()
+		for {
+			select {
+			case <-s.stopCh:
+				return
+			case <-ticker.C:
+				sendOnce()
+			}
+		}
+	}()
+}
+
+func (s *Service) Stop() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.running {
+		s.running = false
+		close(s.stopCh)
+	}
+}
+
+func (s *Service) Upsert(tele models.NodeTelemetry) {
+	if tele.NodeID == "" || tele.NodeID == s.localID {
+		return
+	}
+	s.mu.Lock()
+	s.nodes[tele.NodeID] = tele
+	s.mu.Unlock()
+}
+
+func (s *Service) ListNodes(settings *models.ClusterSettings) []models.NodeTelemetry {
+	now := time.Now().Unix()
+	s.mu.RLock()
+	outMap := make(map[string]models.NodeTelemetry, len(s.nodes))
+	for k, v := range s.nodes {
+		if now-v.LastSeenUnix <= 45 {
+			outMap[k] = v
+		}
+	}
+	s.mu.RUnlock()
+
+	// Merge explicitly saved workers from settings
+	if settings != nil {
+		for _, sw := range settings.SavedWorkers {
+			if !sw.Enabled || sw.Host == "" {
+				continue
+			}
+			already := false
+			for _, existing := range outMap {
+				if existing.PrimaryIP == sw.Host || existing.TailscaleIP == sw.Host || existing.NodeID == sw.ID {
+					already = true
+					break
+				}
+			}
+			if !already {
+				ok, lat := sysinfo.ProbeTcp(sw.Host, sw.RpcPort, 300*time.Millisecond)
+				id := sw.ID
+				if id == "" {
+					id = fmt.Sprintf("saved-%s-%d", sw.Host, sw.RpcPort)
+				}
+				name := sw.Name
+				if name == "" {
+					name = sw.Host
+				}
+				mem := sw.ManualMemoryMb
+				if mem <= 0 {
+					mem = 4096
+				}
+				outMap[id] = models.NodeTelemetry{
+					Protocol:         "RAW_RPC",
+					NodeID:           id,
+					NodeName:         name,
+					OsDescription:    "Pinned Worker",
+					PlatformTag:      "remote",
+					PrimaryIP:        sw.Host,
+					AgentPort:        sw.AgentPort,
+					RpcPort:          sw.RpcPort,
+					SafeRpcMemoryMb:  mem,
+					TotalRamMb:       mem,
+					AvailableRamMb:   mem,
+					RpcRunning:       ok,
+					RpcPortReachable: ok,
+					IsRawRpcOnly:     sw.IsRawRpcOnly,
+					LlamaVersion:     "external",
+					LatencyMs:        lat,
+					LastSeenUnix:     now,
+				}
+			}
+		}
+	}
+
+	list := make([]models.NodeTelemetry, 0, len(outMap))
+	for _, v := range outMap {
+		list = append(list, v)
+	}
+	sort.Slice(list, func(i, j int) bool {
+		return strings.ToLower(list[i].NodeName) < strings.ToLower(list[j].NodeName)
+	})
+	return list
+}
+
+func (s *Service) ActiveScan(settings *models.ClusterSettings) []models.NodeTelemetry {
+	_, _, localIPs := sysinfo.GetLocalIPv4s()
+	localSet := map[string]bool{"127.0.0.1": true}
+	var candidates []string
+
+	for _, lip := range localIPs {
+		localSet[lip] = true
+		parts := strings.Split(lip, ".")
+		if len(parts) == 4 && parts[0] != "100" && parts[0] != "127" {
+			prefix := fmt.Sprintf("%s.%s.%s.", parts[0], parts[1], parts[2])
+			for host := 1; host <= 254; host++ {
+				cand := fmt.Sprintf("%s%d", prefix, host)
+				if !localSet[cand] {
+					candidates = append(candidates, cand)
+				}
+			}
+		}
+	}
+
+	for _, tsPeer := range sysinfo.GetTailscalePeerIPs() {
+		if !localSet[tsPeer] {
+			candidates = append(candidates, tsPeer)
+		}
+	}
+	for _, sw := range settings.SavedWorkers {
+		if sw.Host != "" && !localSet[sw.Host] {
+			candidates = append(candidates, sw.Host)
+		}
+	}
+
+	// Deduplicate candidates
+	seen := map[string]bool{}
+	var unique []string
+	for _, c := range candidates {
+		if !seen[c] {
+			seen[c] = true
+			unique = append(unique, c)
+		}
+	}
+
+	sem := make(chan struct{}, 64)
+	var wg sync.WaitGroup
+	for _, ip := range unique {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(targetIP string) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			if tele, ok := ProbeRemoteNode(targetIP, settings.AgentPort, settings.RpcPort, settings.AuthPin); ok {
+				if tele.NodeID != s.localID {
+					s.Upsert(tele)
+				}
+			}
+		}(ip)
+	}
+	wg.Wait()
+	return s.ListNodes(settings)
+}
+
+func ProbeRemoteNode(host string, agentPort int, rpcPort int, pin string) (models.NodeTelemetry, bool) {
+	// 1. Fast TCP check on LlamaMesh Agent port (:50050)
+	if ok, lat := sysinfo.ProbeTcp(host, agentPort, 320*time.Millisecond); ok {
+		client := &http.Client{Timeout: 1200 * time.Millisecond}
+		req, err := http.NewRequest("GET", fmt.Sprintf("http://%s:%d/api/node/status", host, agentPort), nil)
+		if err == nil {
+			if pin != "" {
+				req.Header.Set("X-LlamaMesh-Pin", pin)
+			}
+			if resp, err := client.Do(req); err == nil {
+				defer resp.Body.Close()
+				var tele models.NodeTelemetry
+				if json.NewDecoder(resp.Body).Decode(&tele) == nil && tele.NodeID != "" {
+					tele.PrimaryIP = host
+					tele.LatencyMs = lat
+					rpcOk, _ := sysinfo.ProbeTcp(host, tele.RpcPort, 250*time.Millisecond)
+					tele.RpcPortReachable = rpcOk
+					tele.LastSeenUnix = time.Now().Unix()
+					return tele, true
+				}
+			}
+		}
+	}
+
+	// 2. Fallback: Check if standalone raw rpc-server / LlamaNX is listening on :50052
+	if ok, lat := sysinfo.ProbeTcp(host, rpcPort, 280*time.Millisecond); ok {
+		return models.NodeTelemetry{
+			Protocol:         "RAW_RPC",
+			NodeID:           fmt.Sprintf("raw-%s-%d", host, rpcPort),
+			NodeName:         fmt.Sprintf("RPC-Node (%s)", host),
+			OsDescription:    "Standalone rpc-server / LlamaNX",
+			PlatformTag:      "rpc",
+			PrimaryIP:        host,
+			AgentPort:        0,
+			RpcPort:          rpcPort,
+			SafeRpcMemoryMb:  4096,
+			TotalRamMb:       4096,
+			AvailableRamMb:   4096,
+			RpcRunning:       true,
+			RpcPortReachable: true,
+			IsRawRpcOnly:     true,
+			LlamaVersion:     "raw-rpc",
+			LatencyMs:        lat,
+			LastSeenUnix:     time.Now().Unix(),
+		}, true
+	}
+
+	return models.NodeTelemetry{}, false
+}

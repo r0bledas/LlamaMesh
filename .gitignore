@@ -1,0 +1,9 @@
+/target/
+/dist/
+/releases/
+settings.json
+logs/
+llama.cpp/
+models/*.gguf
+*.DS_Store
+*.pdb
