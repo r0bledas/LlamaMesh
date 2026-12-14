@@ -342,6 +342,17 @@
           </div>
         </div>
       </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <span>CONNECT EXTERNAL APPS // CURSOR, CONTINUE, OPEN WEBUI, ANYTHINGLLM, PYTHON</span>
+        </div>
+        <div class="panel-body">
+          <div class="kv-row"><span>OPENAI COMPATIBLE BASE URL</span><strong id="extApiUrl">http://127.0.0.1:8080/v1</strong></div>
+          <div class="kv-row"><span>API KEY (ANY NON-EMPTY STRING)</span><strong>llamamesh-local</strong></div>
+          <div class="cmd-box" id="extCurlBox">curl http://127.0.0.1:8080/v1/chat/completions -H "Content-Type: application/json" -d '{"messages":[{"role":"user","content":"Hello mesh!"}]}'</div>
+        </div>
+      </div>
     </section>
 
     <!-- TAB 3: DEEP INFERENCE & CLUSTER SETTINGS -->
@@ -538,6 +549,11 @@
       document.getElementById('fitHintsBox').textContent = hints.join(' • ');
       document.getElementById('resolvedCmdBox').textContent = plan.resolvedCommandLine || 'Select a GGUF model to preview resolved llama-server command.';
       document.getElementById('currentLlamaVerLabel').textContent = 'Installed llama.cpp: ' + bins.versionTag;
+      const apiBase = `http://${loc.primaryIp}:${state.settings.coordinatorPort}/v1`;
+      const extUrlEl = document.getElementById('extApiUrl');
+      if (extUrlEl) extUrlEl.textContent = apiBase;
+      const extCurlEl = document.getElementById('extCurlBox');
+      if (extCurlEl) extCurlEl.textContent = `curl ${apiBase}/chat/completions -H "Content-Type: application/json" -d '{"messages":[{"role":"user","content":"Hello from LlamaMesh!"}]}'`;
 
       // Workers grid
       const workers = state.workers || [];

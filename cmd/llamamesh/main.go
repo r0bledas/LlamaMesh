@@ -213,6 +213,9 @@ func main() {
 		fmt.Printf("  llama.cpp  : %s\n", bins.VersionTag)
 		fmt.Printf("  Settings   : %s\n", models.SettingsPath())
 
+	case "self-update", "check-update":
+		runSelfUpdateCheck()
+
 	case "version", "--version", "-v":
 		fmt.Printf("llamamesh %s (%s)\n", models.Version, sysinfo.PlatformTag())
 
@@ -458,7 +461,7 @@ func runWizard(mgr *runtime.Manager) {
 			if err != nil {
 				fmt.Printf("Error: %v\n\n", err)
 			} else {
-				fmt.Println("llama.cpp installed successfully.\n")
+				fmt.Printf("llama.cpp installed successfully.\n\n")
 			}
 		case "6":
 			items := doctor.Run(mgr, true)
@@ -490,6 +493,7 @@ USAGE:
   llamamesh bench                 Benchmark active cluster tokens/sec and latency
   llamamesh doctor [--fix]        Run 8 pre-flight checks and auto-fix firewall / missing binaries
   llamamesh install-llama         Auto-download latest official llama.cpp for this OS/GPU
+  llamamesh self-update           Check github.com/r0bledas/LlamaMesh for newer LlamaMesh releases
   llamamesh prompt "<text>"       Send a completion prompt to the active Coordinator
   llamamesh status [--json]       Show local node hardware, IPs, and binary status
 `, models.Version)
@@ -532,6 +536,37 @@ func emptyDash(s string) string {
 		return "-"
 	}
 	return s
+}
+
+func runSelfUpdateCheck() {
+	fmt.Printf("Current version: LlamaMesh v%s (%s)\n", models.Version, sysinfo.PlatformTag())
+	fmt.Println("Checking https://api.github.com/repos/r0bledas/LlamaMesh/releases/latest ...")
+	client := &http.Client{Timeout: 10 * time.Second}
+	req, _ := http.NewRequest("GET", "https://api.github.com/repos/r0bledas/LlamaMesh/releases/latest", nil)
+	req.Header.Set("User-Agent", "LlamaMesh/"+models.Version)
+	resp, err := client.Do(req)
+	if err != nil {
+		fatalf("Could not reach GitHub API: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == 404 {
+		fmt.Println("You are running the latest build (no newer release published yet).")
+		return
+	}
+	var rel struct {
+		TagName string `json:"tag_name"`
+		HTMLURL string `json:"html_url"`
+	}
+	if json.NewDecoder(resp.Body).Decode(&rel) != nil || rel.TagName == "" {
+		fmt.Println("You are up to date.")
+		return
+	}
+	cleanTag := strings.TrimPrefix(rel.TagName, "v")
+	if cleanTag == models.Version {
+		fmt.Printf("Up to date (v%s).\n", models.Version)
+	} else {
+		fmt.Printf("New release available: %s -> %s\n", rel.TagName, rel.HTMLURL)
+	}
 }
 
 func fatalf(format string, args ...any) {
