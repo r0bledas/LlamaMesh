@@ -4,6 +4,9 @@ $env:PATH = "C:\Users\T450\scoop\shims;" + $env:PATH
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
+$verMatch = Select-String -Path (Join-Path $root "internal\models\models.go") -Pattern 'const Version = "([^"]+)"'
+$ver = if ($verMatch) { "v" + $verMatch.Matches[0].Groups[1].Value } else { "v1.0.2" }
+
 $dist = Join-Path $root "dist"
 if (Test-Path $dist) { Remove-Item $dist -Recurse -Force }
 New-Item -ItemType Directory -Path $dist -Force | Out-Null
@@ -36,7 +39,7 @@ New-Item -ItemType Directory -Path "$winStage\models", "$winStage\llama.cpp" -Fo
 dotnet publish .\desktop-windows\LlamaMesh.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o $winStage --nologo
 Copy-Item (Join-Path $dist "llamamesh-windows-amd64.exe") (Join-Path $winStage "llamamesh.exe") -Force
 Copy-Item (Join-Path $root "README.md") (Join-Path $winStage "README.md") -Force -ErrorAction SilentlyContinue
-Compress-Archive -Path "$winStage\*" -DestinationPath (Join-Path $dist "LlamaMesh-Portable-v1.0.0-win-x64.zip") -Force
+Compress-Archive -Path "$winStage\*" -DestinationPath (Join-Path $dist "LlamaMesh-Portable-$ver-win-x64.zip") -Force
 Remove-Item $winStage -Recurse -Force
 
 # Build macOS Apple Silicon .app Bundle ZIP
@@ -45,7 +48,7 @@ $macStage = Join-Path $dist "mac_stage\LlamaMesh.app\Contents"
 New-Item -ItemType Directory -Path "$macStage\MacOS", "$macStage\Resources" -Force | Out-Null
 Copy-Item (Join-Path $PSScriptRoot "macos\Info.plist") (Join-Path $macStage "Info.plist") -Force
 Copy-Item (Join-Path $dist "llamamesh-macos-arm64") (Join-Path $macStage "MacOS\llamamesh") -Force
-Compress-Archive -Path (Join-Path $dist "mac_stage\LlamaMesh.app") -DestinationPath (Join-Path $dist "LlamaMesh-v1.0.0-macos-arm64-app.zip") -Force
+Compress-Archive -Path (Join-Path $dist "mac_stage\LlamaMesh.app") -DestinationPath (Join-Path $dist "LlamaMesh-$ver-macos-arm64-app.zip") -Force
 Remove-Item (Join-Path $dist "mac_stage") -Recurse -Force
 
 # Generate SHA256SUMS.txt

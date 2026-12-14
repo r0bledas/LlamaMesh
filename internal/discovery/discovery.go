@@ -134,13 +134,33 @@ func (s *Service) Stop() {
 	}
 }
 
+func isTailscaleCgnatIP(ip string) bool {
+	return strings.HasPrefix(strings.TrimSpace(ip), "100.")
+}
+
 func (s *Service) Upsert(tele models.NodeTelemetry) {
 	if tele.NodeID == "" || tele.NodeID == s.localID {
 		return
 	}
 	s.mu.Lock()
+	defer s.mu.Unlock()
+	if prev, exists := s.nodes[tele.NodeID]; exists && (tele.LastSeenUnix-prev.LastSeenUnix) <= 20 {
+		// Prefer direct physical LAN IP over encrypted Tailscale 100.x.y.z when both reach the same node
+		if prev.PrimaryIP != "" && !isTailscaleCgnatIP(prev.PrimaryIP) && isTailscaleCgnatIP(tele.PrimaryIP) && prev.RpcPortReachable {
+			if tele.TailscaleIP == "" {
+				tele.TailscaleIP = tele.PrimaryIP
+			}
+			tele.PrimaryIP = prev.PrimaryIP
+			if prev.LatencyMs > 0 {
+				tele.LatencyMs = prev.LatencyMs
+			}
+		} else if isTailscaleCgnatIP(prev.PrimaryIP) && !isTailscaleCgnatIP(tele.PrimaryIP) {
+			if tele.TailscaleIP == "" {
+				tele.TailscaleIP = prev.PrimaryIP
+			}
+		}
+	}
 	s.nodes[tele.NodeID] = tele
-	s.mu.Unlock()
 }
 
 func (s *Service) ListNodes(settings *models.ClusterSettings) []models.NodeTelemetry {

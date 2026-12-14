@@ -86,3 +86,22 @@ func TestSmartVsDistributedMeshPlanning(t *testing.T) {
 			planLarge.Fits, planLarge.RoutingUsed, planLarge.ResolvedCommandLine)
 	}
 }
+
+func TestNonChatEmbeddingDeprioritized(t *testing.T) {
+	tmp := t.TempDir()
+	_ = writeSyntheticGguf(t, tmp, "bge-small-en-v1.5-q8_0.gguf", "bert", 12, 512)
+	_ = writeSyntheticGguf(t, tmp, "qwen-image-2.1-UC-Q8_0.gguf", "qwen_image21", 28, 4096)
+	chatPath := writeSyntheticGguf(t, tmp, "qwen2.5-0.5b-instruct-q4_k_m.gguf", "qwen2", 24, 32768)
+
+	scanned := ScanDirectory(tmp, false)
+	if len(scanned) != 3 {
+		t.Fatalf("expected 3 models in catalog, got %d", len(scanned))
+	}
+	picked := PickDefaultChatModel(scanned)
+	if picked == nil || picked.FilePath != chatPath {
+		t.Fatalf("expected chat model qwen2.5-0.5b to be picked ahead of bert/qwen_image21, got %+v", picked)
+	}
+	if scanned[0].FilePath != chatPath {
+		t.Fatalf("expected chat model sorted first in catalog, got %s", scanned[0].FileName)
+	}
+}

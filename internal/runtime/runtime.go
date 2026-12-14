@@ -127,7 +127,7 @@ func (m *Manager) StatusSummary() map[string]any {
 		}
 	}
 	if selected == nil && len(modelsList) > 0 {
-		selected = &modelsList[0]
+		selected = gguf.PickDefaultChatModel(modelsList)
 	}
 
 	exeName := bins.LlamaServerPath
@@ -157,6 +157,7 @@ func (m *Manager) StatusSummary() map[string]any {
 		"version":            models.Version,
 		"settings":           s,
 		"binaries":           bins,
+		"depot":              binaries.InspectDepot(s.ResolveDepotDir()),
 		"localNode":          local,
 		"workers":            nodes,
 		"models":             modelsList,
@@ -236,12 +237,18 @@ func (m *Manager) StartAgentServer() error {
 			writeJson(w, 401, map[string]string{"error": "Invalid X-LlamaMesh-Pin"})
 			return
 		}
-		if err := m.TriggerAsyncDownload(""); err != nil {
+		var req struct {
+			PeerDepotUrl string `json:"peerDepotUrl"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		if err := m.TriggerAsyncDownloadWithPeer("", req.PeerDepotUrl); err != nil {
 			writeJson(w, 409, map[string]string{"error": err.Error()})
 			return
 		}
-		writeJson(w, 200, map[string]any{"ok": true, "message": "Remote worker started downloading llama.cpp"})
+		writeJson(w, 200, map[string]any{"ok": true, "message": "Remote worker started installing llama.cpp"})
 	})
+
+	binaries.RegisterDepotRoutes(mux, s.ResolveDepotDir())
 
 	addr := fmt.Sprintf("0.0.0.0:%d", s.AgentPort)
 	ln, err := net.Listen("tcp", addr)
@@ -297,14 +304,20 @@ func (m *Manager) StartWorker(autoDownloadIfMissing bool) error {
 	safeMb := sysinfo.ComputeSafeRpcMemoryMb(availMb, &s)
 
 	args := []string{"-H", "0.0.0.0", "-p", strconv.Itoa(s.RpcPort)}
+	if strings.TrimSpace(s.RpcDevice) != "" {
+		args = append(args, "-d", strings.TrimSpace(s.RpcDevice))
+	}
 	if bins.RpcSupportsThreads && s.Inference.Threads > 0 {
 		args = append(args, "-t", strconv.Itoa(s.Inference.Threads))
 	}
 	if bins.RpcSupportsCache && s.WorkerEnableDiskCache {
 		args = append(args, "-c")
 	}
-	if bins.RpcSupportsMem && safeMb > 0 {
+	if !s.UnrestrictedMemory && bins.RpcSupportsMem && safeMb > 0 {
 		args = append(args, "-m", strconv.FormatInt(safeMb, 10))
+	}
+	if extra := sysinfo.SplitCliArgs(s.ExtraWorkerArgs); len(extra) > 0 {
+		args = append(args, extra...)
 	}
 
 	cmd := buildSharedLibCommand(bins.RpcServerPath, args)
@@ -325,7 +338,11 @@ func (m *Manager) StartWorker(autoDownloadIfMissing bool) error {
 	}
 	m.mu.Unlock()
 
-	m.WorkerLogs.Append("[START] ", fmt.Sprintf("Launched %s (Safe RAM cap: %d MB)", cmdLine, safeMb))
+	memLabel := fmt.Sprintf("RAM cap: %d MB", safeMb)
+	if s.UnrestrictedMemory {
+		memLabel = "RAM cap: UNRESTRICTED (no -m limit)"
+	}
+	m.WorkerLogs.Append("[START] ", fmt.Sprintf("Launched %s (%s)", cmdLine, memLabel))
 	go streamPipe(stdout, m.WorkerLogs, "")
 	go streamPipe(stderr, m.WorkerLogs, "")
 
@@ -410,10 +427,23 @@ func (m *Manager) StartCoordinator(modelPathOverride string) error {
 		}
 	}
 	if chosen == nil && len(modelsList) > 0 {
-		chosen = &modelsList[0]
+		chosen = gguf.PickDefaultChatModel(modelsList)
 	}
 	if chosen == nil {
 		return fmt.Errorf("no .gguf model found in %s (drop a .gguf file into your models folder)", s.ResolveModelsDir())
+	}
+
+	if !sysinfo.IsTcpPortFree(s.CoordinatorPort) {
+		prevPort := s.CoordinatorPort
+		nextPort := sysinfo.FindNextFreeTcpPort(prevPort+1, 25)
+		if nextPort != prevPort {
+			s.CoordinatorPort = nextPort
+			m.mu.Lock()
+			m.Settings.CoordinatorPort = nextPort
+			_ = m.Settings.Save()
+			m.mu.Unlock()
+			m.CoordLogs.Append("[PORT] ", fmt.Sprintf("Port %d was already in use by another app -- automatically shifted Coordinator to free port %d.", prevPort, nextPort))
+		}
 	}
 
 	// Auto-wake any discovered LlamaMesh workers whose rpc-server isn't started yet
@@ -497,6 +527,10 @@ func (m *Manager) StopCoordinator() {
 }
 
 func (m *Manager) TriggerAsyncDownload(preferBackend string) error {
+	return m.TriggerAsyncDownloadWithPeer(preferBackend, "")
+}
+
+func (m *Manager) TriggerAsyncDownloadWithPeer(preferBackend string, peerDepotUrl string) error {
 	m.mu.Lock()
 	if m.DownloadActive {
 		m.mu.Unlock()
@@ -510,7 +544,48 @@ func (m *Manager) TriggerAsyncDownload(preferBackend string) error {
 	m.mu.Unlock()
 
 	go func() {
-		_, err := binaries.DownloadAndInstall(binDir, preferBackend, func(stage string, pct int) {
+		progressCb := func(stage string, pct int) {
+			m.mu.Lock()
+			m.DownloadStage = stage
+			m.DownloadProgress = pct
+			m.mu.Unlock()
+		}
+		var err error
+		if strings.TrimSpace(peerDepotUrl) != "" {
+			_, err = binaries.DownloadFromPeerDepot(peerDepotUrl, binDir, progressCb)
+		}
+		if strings.TrimSpace(peerDepotUrl) == "" || err != nil {
+			_, err = binaries.DownloadAndInstall(binDir, preferBackend, progressCb)
+		}
+		m.mu.Lock()
+		m.DownloadActive = false
+		if err != nil {
+			m.DownloadError = err.Error()
+			m.DownloadStage = "Failed: " + err.Error()
+		} else {
+			m.DownloadStage = "Installed"
+			m.DownloadProgress = 100
+		}
+		m.mu.Unlock()
+	}()
+	return nil
+}
+
+func (m *Manager) TriggerAsyncDepotPreload() error {
+	m.mu.Lock()
+	if m.DownloadActive {
+		m.mu.Unlock()
+		return fmt.Errorf("another download is already in progress")
+	}
+	m.DownloadActive = true
+	m.DownloadStage = "Preloading cross-OS LlamaMesh & llama.cpp sharing depot..."
+	m.DownloadProgress = 1
+	m.DownloadError = ""
+	depotDir := m.Settings.ResolveDepotDir()
+	m.mu.Unlock()
+
+	go func() {
+		_, err := binaries.PreloadAllPlatforms(depotDir, true, true, func(stage string, pct int) {
 			m.mu.Lock()
 			m.DownloadStage = stage
 			m.DownloadProgress = pct
@@ -520,9 +595,9 @@ func (m *Manager) TriggerAsyncDownload(preferBackend string) error {
 		m.DownloadActive = false
 		if err != nil {
 			m.DownloadError = err.Error()
-			m.DownloadStage = "Failed: " + err.Error()
+			m.DownloadStage = "Preload failed: " + err.Error()
 		} else {
-			m.DownloadStage = "Installed"
+			m.DownloadStage = "LAN Binary Sharing Depot Ready"
 			m.DownloadProgress = 100
 		}
 		m.mu.Unlock()
@@ -574,11 +649,22 @@ func (m *Manager) AutoImportExternalModelDirs() ([]string, error) {
 }
 
 func (m *Manager) ProvisionRemoteWorker(host string, agentPort int, pin string) error {
+	s := m.GetSettings()
+	depot := binaries.InspectDepot(s.ResolveDepotDir())
+	bodyMap := map[string]string{}
+	if len(depot.LlamaCppFiles) > 0 {
+		prim, _, _ := sysinfo.GetLocalIPv4s()
+		if prim != "" && prim != "127.0.0.1" {
+			bodyMap["peerDepotUrl"] = fmt.Sprintf("http://%s:%d", prim, s.AgentPort)
+		}
+	}
+	rawBody, _ := json.Marshal(bodyMap)
 	client := &http.Client{Timeout: 8 * time.Second}
-	req, err := http.NewRequest("POST", fmt.Sprintf("http://%s:%d/api/worker/install-llama", host, agentPort), bytes.NewReader([]byte("{}")))
+	req, err := http.NewRequest("POST", fmt.Sprintf("http://%s:%d/api/worker/install-llama", host, agentPort), bytes.NewReader(rawBody))
 	if err != nil {
 		return err
 	}
+	req.Header.Set("Content-Type", "application/json")
 	if pin != "" {
 		req.Header.Set("X-LlamaMesh-Pin", pin)
 	}
@@ -630,13 +716,24 @@ func (m *Manager) TriggerAsyncModelPull(target string) error {
 	return nil
 }
 
+func IsCoordinatorHttpAlive(port int) bool {
+	client := &http.Client{Timeout: 1200 * time.Millisecond}
+	resp, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/health", port))
+	if err != nil {
+		return false
+	}
+	_ = resp.Body.Close()
+	return resp.StatusCode == 200 || resp.StatusCode == 503
+}
+
 func (m *Manager) WaitForCoordinatorReady(maxWait time.Duration) error {
 	deadline := time.Now().Add(maxWait)
 	port := m.GetSettings().CoordinatorPort
 	client := &http.Client{Timeout: 1500 * time.Millisecond}
+	inProcess := m.IsCoordinatorRunning()
 	for time.Now().Before(deadline) {
-		if !m.IsCoordinatorRunning() {
-			return fmt.Errorf("coordinator stopped during model load — check Logs tab for details")
+		if inProcess && !m.IsCoordinatorRunning() {
+			return fmt.Errorf("coordinator stopped during model load -- check Logs tab for details")
 		}
 		resp, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/health", port))
 		if err == nil {
@@ -644,15 +741,21 @@ func (m *Manager) WaitForCoordinatorReady(maxWait time.Duration) error {
 			if resp.StatusCode == 200 {
 				return nil
 			}
+			if resp.StatusCode != 503 && !inProcess {
+				return fmt.Errorf("port %d responded with HTTP %d (not a llama-server /health endpoint)", port, resp.StatusCode)
+			}
+		} else if !inProcess {
+			return fmt.Errorf("no active Coordinator reachable on 127.0.0.1:%d (start 'llamamesh up' first)", port)
 		}
 		time.Sleep(750 * time.Millisecond)
 	}
-	return fmt.Errorf("coordinator is still loading weights after %v — try again in a few seconds", maxWait)
+	return fmt.Errorf("coordinator is still loading weights after %v -- try again in a few seconds", maxWait)
 }
 
 func (m *Manager) RunBenchmark() (map[string]any, error) {
-	if !m.IsCoordinatorRunning() {
-		return nil, fmt.Errorf("start the Coordinator first before running a benchmark")
+	port := m.GetSettings().CoordinatorPort
+	if !m.IsCoordinatorRunning() && !IsCoordinatorHttpAlive(port) {
+		return nil, fmt.Errorf("start the Coordinator first before running a benchmark (no llama-server on 127.0.0.1:%d)", port)
 	}
 	if err := m.WaitForCoordinatorReady(90 * time.Second); err != nil {
 		return nil, err

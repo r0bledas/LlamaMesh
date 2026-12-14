@@ -95,7 +95,7 @@ public sealed class MainForm : Form
         _lblWorkerState.Text = "STATUS: STOPPED";
         StyleButton(_btnToggleWorker, invert: true);
         flpW.Controls.Add(_lblWorkerState);
-        flpW.Controls.Add(new Label { Text = "Donate 70% of free RAM over LAN/Tailscale automatically.", AutoSize = true, ForeColor = Color.Gray, Margin = new Padding(0, 4, 0, 8) });
+        flpW.Controls.Add(new Label { Text = "Share RAM/VRAM over LAN/Tailscale (70% auto, custom MB, or uncapped).", AutoSize = true, ForeColor = Color.Gray, Margin = new Padding(0, 4, 0, 8) });
         flpW.Controls.Add(_btnToggleWorker);
         grpWorker.Controls.Add(flpW);
 

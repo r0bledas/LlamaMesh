@@ -11,7 +11,9 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/r0bledas/LlamaMesh/internal/binaries"
 	"github.com/r0bledas/LlamaMesh/internal/doctor"
+	"github.com/r0bledas/LlamaMesh/internal/hub"
 	"github.com/r0bledas/LlamaMesh/internal/models"
 	"github.com/r0bledas/LlamaMesh/internal/runtime"
 )
@@ -69,12 +71,22 @@ func StartServer(mgr *runtime.Manager, bindAll bool) (string, error) {
 		writeJson(w, 200, map[string]any{"ok": true})
 	})
 
+	mux.HandleFunc("/api/preload-depot", func(w http.ResponseWriter, r *http.Request) {
+		if err := mgr.TriggerAsyncDepotPreload(); err != nil {
+			writeJson(w, 409, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJson(w, 200, map[string]any{"ok": true})
+	})
+
+	binaries.RegisterDepotRoutes(mux, s.ResolveDepotDir())
+
 	mux.HandleFunc("/api/pull-model", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			Target string `json:"target"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Target == "" {
-			writeJson(w, 400, map[string]string{"error": "Specify preset ID or .gguf URL"})
+			writeJson(w, 400, map[string]string{"error": "Specify preset ID, owner/repo[:quant], or .gguf URL"})
 			return
 		}
 		if err := mgr.TriggerAsyncModelPull(req.Target); err != nil {
@@ -82,6 +94,30 @@ func StartServer(mgr *runtime.Manager, bindAll bool) (string, error) {
 			return
 		}
 		writeJson(w, 200, map[string]any{"ok": true})
+	})
+
+	mux.HandleFunc("/api/hf/search", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query().Get("q")
+		res, err := hub.SearchHuggingFaceGguf(q, 12)
+		if err != nil {
+			writeJson(w, 502, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJson(w, 200, map[string]any{"results": res})
+	})
+
+	mux.HandleFunc("/api/hf/files", func(w http.ResponseWriter, r *http.Request) {
+		repo := r.URL.Query().Get("repo")
+		if repo == "" {
+			writeJson(w, 400, map[string]string{"error": "Missing repo query parameter (owner/repo)"})
+			return
+		}
+		files, err := hub.ListRepoGgufFiles(repo)
+		if err != nil {
+			writeJson(w, 502, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJson(w, 200, map[string]any{"repo": repo, "files": files})
 	})
 
 	mux.HandleFunc("/api/import-external-dirs", func(w http.ResponseWriter, r *http.Request) {

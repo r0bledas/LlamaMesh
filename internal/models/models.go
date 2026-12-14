@@ -9,7 +9,7 @@ import (
 	"runtime"
 )
 
-const Version = "1.0.1"
+const Version = "1.0.2"
 
 type ClusterSettings struct {
 	NodeID                    string             `json:"nodeId"`
@@ -27,6 +27,11 @@ type ClusterSettings struct {
 	AuthPin                   string             `json:"authPin"`
 	WorkerShareRatio          float64            `json:"workerShareRatio"`
 	WorkerMaxMemoryMb         int64              `json:"workerMaxMemoryMb"`
+	UnrestrictedMemory        bool               `json:"unrestrictedMemory"`
+	RpcDevice                 string             `json:"rpcDevice"`
+	CustomTensorSplit         string             `json:"customTensorSplit"`
+	ExtraServerArgs           string             `json:"extraServerArgs"`
+	ExtraWorkerArgs           string             `json:"extraWorkerArgs"`
 	WorkerEnableDiskCache     bool               `json:"workerEnableDiskCache"`
 	PreventSleep              bool               `json:"preventSleep"`
 	IncludeCoordinatorCompute bool               `json:"includeCoordinatorCompute"`
@@ -106,6 +111,7 @@ type GgufModelInfo struct {
 	ContextLength   int     `json:"contextLength"`
 	EmbeddingLength int     `json:"embeddingLength"`
 	IsMmproj        bool    `json:"isMmproj"`
+	IsNonChat       bool    `json:"isNonChat"`
 }
 
 type ClusterFitPlan struct {
@@ -265,6 +271,12 @@ func (s *ClusterSettings) ResolveLlamaBinDir() string {
 	if !filepath.IsAbs(dir) {
 		dir = filepath.Join(PortableRoot(), dir)
 	}
+	_ = os.MkdirAll(dir, 0755)
+	return dir
+}
+
+func (s *ClusterSettings) ResolveDepotDir() string {
+	dir := filepath.Join(PortableRoot(), "depot")
 	_ = os.MkdirAll(dir, 0755)
 	return dir
 }

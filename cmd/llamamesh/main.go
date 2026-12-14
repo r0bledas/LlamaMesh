@@ -8,7 +8,10 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
+	"path/filepath"
+	goruntime "runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -95,9 +98,58 @@ func main() {
 		}
 		fmt.Printf("MODELS CATALOG (%d GGUF files across %d folder(s))\n", len(list), len(runtime.AllModelDirs(&s)))
 		for i, m := range list {
-			fmt.Printf("  %d. %s (%.2f GB | %s | arch=%s | layers=%d | ctx=%d)\n",
-				i+1, m.FileName, m.SizeGb, m.Quantization, m.Architecture, m.BlockCount, m.ContextLength)
+			tag := ""
+			if m.IsNonChat {
+				tag = " | non-chat"
+			}
+			fmt.Printf("  %d. %s (%.2f GB | %s | arch=%s | layers=%d | ctx=%d%s)\n",
+				i+1, m.FileName, m.SizeGb, m.Quantization, m.Architecture, m.BlockCount, m.ContextLength, tag)
 		}
+
+	case "search", "hf-search":
+		q := strings.Join(rest, " ")
+		repos, err := hub.SearchHuggingFaceGguf(q, 15)
+		if err != nil {
+			fatalf("Search failed: %v", err)
+		}
+		fmt.Printf("HUGGING FACE GGUF HUB // %d REPOSITORIES\n", len(repos))
+		for i, r := range repos {
+			fmt.Printf("  %2d. %-48s | %8d downloads | %4d likes\n", i+1, r.ID, r.Downloads, r.Likes)
+		}
+		fmt.Println("  Inspect quants: llamamesh files <owner/repo>   |   Pull Q4_K_M: llamamesh pull <owner/repo>:Q4_K_M")
+
+	case "files", "hf-files":
+		if len(rest) == 0 {
+			fatalf("Usage: llamamesh files <owner/repo>")
+		}
+		files, err := hub.ListRepoGgufFiles(rest[0])
+		if err != nil {
+			fatalf("Repo lookup failed: %v", err)
+		}
+		s := mgr.GetSettings()
+		bins := binaries.Inspect(s.ResolveLlamaBinDir())
+		loc := sysinfo.BuildLocalTelemetry(&s, false, bins.VersionTag)
+		nodes := mgr.Discovery.ActiveScan(&s)
+		poolMb := loc.SafeRpcMemoryMb
+		for _, n := range nodes {
+			if n.RpcPortReachable {
+				poolMb += n.SafeRpcMemoryMb
+			}
+		}
+		fmt.Printf("GGUF QUANTIZATIONS IN %s (Your Cluster Pool: %d MB)\n", rest[0], poolMb)
+		for _, f := range files {
+			if f.IsMmproj || f.IsSplitPart {
+				continue
+			}
+			fit := "FITS POOL"
+			if f.EstimatedMb > poolMb {
+				fit = fmt.Sprintf("NEEDS +%d MB", f.EstimatedMb-poolMb)
+			}
+			fmt.Printf("  %-10s | %6.2f GB | %-16s | %s\n", f.Quantization, f.SizeGb, fit, f.FileName)
+		}
+
+	case "stop":
+		runStopDaemons()
 
 	case "export-catalog":
 		s := mgr.GetSettings()
@@ -115,9 +167,9 @@ func main() {
 	case "pull":
 		s := mgr.GetSettings()
 		if len(rest) == 0 || hasFlag(rest, "--list") {
-			fmt.Println("CURATED STARTER GGUF PRESETS (run 'llamamesh pull <id>' or pass any https://.../*.gguf URL):")
+			fmt.Println("CURATED STARTER GGUF PRESETS (run 'llamamesh pull <id|owner/repo[:Q4_K_M]|url>'):")
 			for _, p := range hub.Presets() {
-				fmt.Printf("  %-14s | %5.2f GB | %s — %s\n", p.ID, p.SizeGb, p.Title, p.Recommended)
+				fmt.Printf("  %-14s | %5.2f GB | %s -- %s\n", p.ID, p.SizeGb, p.Title, p.Recommended)
 			}
 			return
 		}
@@ -163,7 +215,7 @@ func main() {
 		}
 		fmt.Println("LLAMAMESH PRE-FLIGHT DOCTOR")
 		for _, it := range items {
-			fmt.Printf("  [%-4s] %s — %s\n", it.Status, it.Title, it.Detail)
+			fmt.Printf("  [%-4s] %s -- %s\n", it.Status, it.Title, it.Detail)
 			if it.FixHint != "" && it.Status != "PASS" {
 				fmt.Printf("         FIX: %s\n", it.FixHint)
 			}
@@ -181,6 +233,17 @@ func main() {
 			fmt.Printf("Installed: rpc-server=%s | llama-server=%s\n", res.RpcServerPath, res.LlamaServerPath)
 			return
 		}
+		if peerHost := flagValue(rest, "--from-peer"); peerHost != "" {
+			res, err := binaries.DownloadFromPeerDepot(peerHost, binDir, func(stage string, pct int) {
+				fmt.Printf("\r%-68s [%3d%%]", stage, pct)
+			})
+			fmt.Println()
+			if err != nil {
+				fatalf("Peer depot install failed: %v", err)
+			}
+			fmt.Printf("Ready from LAN peer: %s\n  rpc-server   : %s\n  llama-server : %s\n", res.VersionTag, res.RpcServerPath, res.LlamaServerPath)
+			return
+		}
 		backend := flagValue(rest, "--backend")
 		res, err := binaries.DownloadAndInstall(binDir, backend, func(stage string, pct int) {
 			fmt.Printf("\r%-68s [%3d%%]", stage, pct)
@@ -190,6 +253,26 @@ func main() {
 			fatalf("Auto-install failed: %v", err)
 		}
 		fmt.Printf("Ready: %s\n  rpc-server   : %s\n  llama-server : %s\n", res.VersionTag, res.RpcServerPath, res.LlamaServerPath)
+
+	case "preload-binaries", "preload", "preload-depot":
+		s := mgr.GetSettings()
+		depotDir := s.ResolveDepotDir()
+		meshOnly := hasFlag(rest, "--llamamesh-only")
+		llamaOnly := hasFlag(rest, "--llama-only")
+		incMesh := !llamaOnly
+		incLlama := !meshOnly
+		st, err := binaries.PreloadAllPlatforms(depotDir, incMesh, incLlama, func(stage string, pct int) {
+			fmt.Printf("\r%-72s [%3d%%]", stage, pct)
+		})
+		fmt.Println()
+		if err != nil {
+			fatalf("Preload failed: %v", err)
+		}
+		prim, _, _ := sysinfo.GetLocalIPv4s()
+		fmt.Printf("LAN BINARY SHARING DEPOT READY (%d files // %.1f MB in %s)\n", st.TotalFiles, st.TotalSizeMb, st.DepotDir)
+		fmt.Printf("  Portal URL       : http://%s:%d/depot\n", prim, s.AgentPort)
+		fmt.Printf("  Windows LAN Join : irm http://%s:%d/depot/install.ps1 | iex\n", prim, s.AgentPort)
+		fmt.Printf("  macOS/Linux Join : curl -fsSL http://%s:%d/depot/install.sh | sh\n", prim, s.AgentPort)
 
 	case "prompt":
 		if len(rest) == 0 {
@@ -253,16 +336,45 @@ func runGui(mgr *runtime.Manager, bindAll bool, openBrowser bool) {
 }
 
 func runJoinWorker(mgr *runtime.Manager, args []string) {
+	if hasFlag(args, "--daemon") || hasFlag(args, "--background") {
+		spawnBackgroundDaemon("join", stripDaemonFlags(args), "worker.log")
+		return
+	}
 	s := mgr.GetSettings()
 	if pin := flagValue(args, "--pin"); pin != "" {
 		s.AuthPin = pin
 	}
+	if hasFlag(args, "--no-mem-cap") || hasFlag(args, "--unrestricted") {
+		s.UnrestrictedMemory = true
+	}
 	if memStr := flagValue(args, "--mem"); memStr != "" {
-		if mb, err := strconv.ParseInt(memStr, 10, 64); err == nil && mb >= 256 {
-			s.WorkerMaxMemoryMb = mb
+		if mb, err := strconv.ParseInt(memStr, 10, 64); err == nil {
+			if mb <= 0 {
+				s.UnrestrictedMemory = true
+				s.WorkerMaxMemoryMb = 0
+			} else {
+				s.UnrestrictedMemory = false
+				s.WorkerMaxMemoryMb = mb
+			}
 		}
 	}
+	if ratioStr := flagValue(args, "--ratio"); ratioStr != "" {
+		if r, err := strconv.ParseFloat(ratioStr, 64); err == nil && r > 0 {
+			s.WorkerShareRatio = r
+		}
+	}
+	if dev := flagValue(args, "--device"); dev != "" {
+		s.RpcDevice = dev
+	}
+	if extra := flagValue(args, "--extra"); extra != "" {
+		s.ExtraWorkerArgs = extra
+	}
 	_ = mgr.UpdateSettings(s)
+
+	if !sysinfo.HasWindowsFirewallRules() {
+		fmt.Println("[WARN] Windows Firewall inbound rules for LlamaMesh (ports 50050-50052) are not active yet.")
+		fmt.Println("       Run 'llamamesh doctor --fix' so other computers on your LAN/Tailscale can discover this worker.")
+	}
 
 	if err := mgr.StartAgentServer(); err != nil {
 		fmt.Fprintf(os.Stderr, "[WARN] Agent listener notice: %v\n", err)
@@ -275,7 +387,7 @@ func runJoinWorker(mgr *runtime.Manager, args []string) {
 	prim, ts, _ := sysinfo.GetLocalIPv4s()
 	_, avail := sysinfo.GetMemoryMb()
 	safe := sysinfo.ComputeSafeRpcMemoryMb(avail, &s)
-	fmt.Println("WORKER ONLINE — BROADCASTING TO MESH AUTOMATICALLY")
+	fmt.Println("WORKER ONLINE -- BROADCASTING TO MESH AUTOMATICALLY")
 	fmt.Printf("  Node Name  : %s\n", s.NodeName)
 	fmt.Printf("  LAN RPC    : %s:%d\n", prim, s.RpcPort)
 	if ts != "" {
@@ -287,13 +399,29 @@ func runJoinWorker(mgr *runtime.Manager, args []string) {
 }
 
 func runUpCoordinator(mgr *runtime.Manager, args []string) {
+	if hasFlag(args, "--daemon") || hasFlag(args, "--background") {
+		spawnBackgroundDaemon("up", stripDaemonFlags(args), "coordinator.log")
+		return
+	}
 	s := mgr.GetSettings()
 	modelOverride := flagValue(args, "-m")
 	if modelOverride == "" {
 		modelOverride = flagValue(args, "--model")
 	}
+	if hasFlag(args, "--mesh") || hasFlag(args, "--force-mesh") {
+		s.RoutingMode = "always-mesh"
+	} else if hasFlag(args, "--local") {
+		s.RoutingMode = "local-only"
+	} else if mode := flagValue(args, "--mode"); mode != "" {
+		s.RoutingMode = mode
+	}
+	if pStr := flagValue(args, "--port"); pStr != "" {
+		if p, err := strconv.Atoi(pStr); err == nil && p > 0 && p < 65536 {
+			s.CoordinatorPort = p
+		}
+	}
 	if ctxStr := flagValue(args, "--ctx"); ctxStr != "" {
-		if c, err := strconv.Atoi(ctxStr); err == nil && c >= 512 {
+		if c, err := strconv.Atoi(ctxStr); err == nil && c >= 0 {
 			s.Inference.ContextSize = c
 		}
 	}
@@ -301,12 +429,28 @@ func runUpCoordinator(mgr *runtime.Manager, args []string) {
 		s.Inference.KvCacheTypeK = kv
 		s.Inference.KvCacheTypeV = kv
 	}
+	if ts := flagValue(args, "--ts"); ts != "" {
+		s.CustomTensorSplit = ts
+	}
+	if nglStr := flagValue(args, "-ngl"); nglStr != "" {
+		if ngl, err := strconv.Atoi(nglStr); err == nil && ngl >= 0 {
+			s.Inference.GpuLayers = ngl
+		}
+	}
+	if tStr := flagValue(args, "--threads"); tStr != "" {
+		if th, err := strconv.Atoi(tStr); err == nil && th > 0 {
+			s.Inference.Threads = th
+		}
+	}
+	if extra := flagValue(args, "--extra"); extra != "" {
+		s.ExtraServerArgs = extra
+	}
 	_ = mgr.UpdateSettings(s)
 
 	binDir := s.ResolveLlamaBinDir()
 	bins := binaries.Inspect(binDir)
 	if bins.LlamaServerPath == "" {
-		fmt.Println("llama-server missing — auto-installing official llama.cpp release...")
+		fmt.Println("llama-server missing -- auto-installing official llama.cpp release...")
 		if _, err := binaries.DownloadAndInstall(binDir, "", func(st string, pct int) {
 			fmt.Printf("\r%-65s [%3d%%]", st, pct)
 		}); err != nil {
@@ -324,11 +468,12 @@ func runUpCoordinator(mgr *runtime.Manager, args []string) {
 	if err := mgr.StartCoordinator(modelOverride); err != nil {
 		fatalf("Coordinator failed: %v", err)
 	}
+	activeSettings := mgr.GetSettings()
 	url, _ := webui.StartServer(mgr, false)
 	prim, _, _ := sysinfo.GetLocalIPv4s()
 	fmt.Println("COORDINATOR SERVING DISTRIBUTED CLUSTER")
-	fmt.Printf("  OpenAI API : http://%s:%d/v1\n", prim, s.CoordinatorPort)
-	fmt.Printf("  llama.cpp  : http://127.0.0.1:%d\n", s.CoordinatorPort)
+	fmt.Printf("  OpenAI API : http://%s:%d/v1\n", prim, activeSettings.CoordinatorPort)
+	fmt.Printf("  llama.cpp  : http://127.0.0.1:%d\n", activeSettings.CoordinatorPort)
 	if url != "" {
 		fmt.Printf("  Web Studio : %s\n", url)
 	}
@@ -338,10 +483,22 @@ func runUpCoordinator(mgr *runtime.Manager, args []string) {
 
 func runPlan(mgr *runtime.Manager, args []string) {
 	s := mgr.GetSettings()
+	if hasFlag(args, "--mesh") || hasFlag(args, "--force-mesh") {
+		s.RoutingMode = "always-mesh"
+	} else if hasFlag(args, "--local") {
+		s.RoutingMode = "local-only"
+	} else if mode := flagValue(args, "--mode"); mode != "" {
+		s.RoutingMode = mode
+	}
+	if pStr := flagValue(args, "--port"); pStr != "" {
+		if p, err := strconv.Atoi(pStr); err == nil && p > 0 && p < 65536 {
+			s.CoordinatorPort = p
+		}
+	}
 	bins := binaries.Inspect(s.ResolveLlamaBinDir())
 	local := sysinfo.BuildLocalTelemetry(&s, false, bins.VersionTag)
 	workers := mgr.Discovery.ActiveScan(&s)
-	list := gguf.ScanDirectory(s.ResolveModelsDir(), false)
+	list := gguf.ScanDirectories(runtime.AllModelDirs(&s), false)
 
 	var chosen *models.GgufModelInfo
 	if mp := flagValue(args, "-m"); mp != "" {
@@ -349,7 +506,7 @@ func runPlan(mgr *runtime.Manager, args []string) {
 			chosen = &info
 		}
 	} else if len(list) > 0 {
-		chosen = &list[0]
+		chosen = gguf.PickDefaultChatModel(list)
 	}
 
 	exe := bins.LlamaServerPath
@@ -477,26 +634,103 @@ func runWizard(mgr *runtime.Manager) {
 }
 
 func printHelp() {
-	fmt.Printf(`LlamaMesh v%s — Beginner-friendly cross-platform llama.cpp RPC cluster orchestrator
+	fmt.Printf(`LlamaMesh v%s -- Beginner-friendly cross-platform llama.cpp RPC cluster orchestrator
 
 USAGE:
   llamamesh                       Launch interactive Beginner Terminal Wizard (or GUI on double-click)
   llamamesh gui [--bind-all]      Open visual Web Studio GUI in default browser
-  llamamesh join [--mem MB]       Share this computer as an auto-discovered RPC Worker (1-click)
-  llamamesh up [-m file.gguf]     Auto-discover workers, calculate tensor-split, and serve GGUF model
+  llamamesh join [--daemon]       Share this computer as an auto-discovered RPC Worker (--daemon survives SSH exit)
+  llamamesh up [--mesh] [--port]  Auto-discover workers, calculate tensor-split, and serve GGUF (--daemon for background)
+  llamamesh stop                  Stop any background LlamaMesh Worker or Coordinator processes on this machine
   llamamesh discover [--json]     Scan LAN and Tailscale for active workers and raw RPC nodes
   llamamesh models [--json]       List local GGUF models across models/ and linked zero-copy folders
-  llamamesh pull [preset|url]     Download a curated starter GGUF model or direct Hugging Face .gguf URL
-  llamamesh import-dirs           Zero-copy link existing GGUF folders (LM Studio, Downloads, etc.)
+  llamamesh search [query]        Search live Hugging Face GGUF repositories sorted by downloads
+  llamamesh files <owner/repo>    Inspect .gguf quantizations, sizes, and Cluster RAM Fit for a Hugging Face repo
+  llamamesh pull <target>         Pull preset, owner/repo[:Q4_K_M], or direct Hugging Face .gguf URL (resumable)
+  llamamesh import-dirs           Zero-copy link existing GGUF folders (LM Studio, Downloads, F:\llms, etc.)
   llamamesh export-catalog        Export GGUF catalog (--format txt|csv|md|json)
-  llamamesh plan [-m file.gguf]   Check if a model fits in pooled RAM and preview exact CLI flags
+  llamamesh plan [--mesh] [-m f]  Check if a model fits in pooled RAM and preview exact CLI flags
   llamamesh bench                 Benchmark active cluster tokens/sec and latency
   llamamesh doctor [--fix]        Run 8 pre-flight checks and auto-fix firewall / missing binaries
-  llamamesh install-llama         Auto-download latest official llama.cpp for this OS/GPU
+  llamamesh install-llama         Auto-download latest official llama.cpp (--from-peer <ip> for offline LAN)
+  llamamesh preload-binaries      Pre-cache all Windows/macOS/Linux binaries for offline LAN peer sharing
   llamamesh self-update           Check github.com/r0bledas/LlamaMesh for newer LlamaMesh releases
   llamamesh prompt "<text>"       Send a completion prompt to the active Coordinator
   llamamesh status [--json]       Show local node hardware, IPs, and binary status
 `, models.Version)
+}
+
+func stripDaemonFlags(args []string) []string {
+	var out []string
+	for _, a := range args {
+		if !strings.EqualFold(a, "--daemon") && !strings.EqualFold(a, "--background") {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+func spawnBackgroundDaemon(subcmd string, args []string, logName string) {
+	exe, err := os.Executable()
+	if err != nil {
+		fatalf("Cannot resolve executable path: %v", err)
+	}
+	root := models.PortableRoot()
+	logPath := filepath.Join(root, logName)
+	fullArgs := append([]string{subcmd}, args...)
+
+	if goruntime.GOOS == "windows" {
+		var quoted []string
+		for _, a := range fullArgs {
+			if strings.ContainsAny(a, " \t\"") {
+				quoted = append(quoted, `"`+strings.ReplaceAll(a, `"`, `\"`)+`"`)
+			} else {
+				quoted = append(quoted, a)
+			}
+		}
+		cmdStr := fmt.Sprintf(`cmd.exe /c ""%s" %s > "%s" 2>&1"`, exe, strings.Join(quoted, " "), logPath)
+		escapedCmd := strings.ReplaceAll(cmdStr, `'`, `''`)
+		escapedDir := strings.ReplaceAll(root, `'`, `''`)
+		ps := fmt.Sprintf(`$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = '%s'; CurrentDirectory = '%s' }; if ($r.ReturnValue -ne 0) { exit 1 }; Write-Output $r.ProcessId`, escapedCmd, escapedDir)
+		out, err := exec.Command("powershell", "-NoProfile", "-Command", ps).CombinedOutput()
+		if err != nil {
+			fatalf("Failed starting detached Windows daemon: %v (%s)", err, strings.TrimSpace(string(out)))
+		}
+		fmt.Printf("Started detached LlamaMesh %s daemon (PID %s).\n  Log file : %s\n  Stop cmd : llamamesh stop\n", subcmd, strings.TrimSpace(string(out)), logPath)
+		return
+	}
+
+	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
+	if err != nil {
+		fatalf("Cannot open log file %s: %v", logPath, err)
+	}
+	cmd := exec.Command(exe, fullArgs...)
+	cmd.Dir = root
+	cmd.Stdout = logFile
+	cmd.Stderr = logFile
+	if err := cmd.Start(); err != nil {
+		fatalf("Failed starting background daemon: %v", err)
+	}
+	fmt.Printf("Started background LlamaMesh %s daemon (PID %d).\n  Log file : %s\n  Stop cmd : llamamesh stop\n", subcmd, cmd.Process.Pid, logPath)
+}
+
+func runStopDaemons() {
+	myPid := os.Getpid()
+	if goruntime.GOOS == "windows" {
+		ps := fmt.Sprintf(`Get-Process -Name llamamesh,ggml-rpc-server,rpc-server,llama-server -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne %d } | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue; Write-Output ("Stopped " + $_.ProcessName + " (PID " + $_.Id + ")") }`, myPid)
+		out, _ := exec.Command("powershell", "-NoProfile", "-Command", ps).CombinedOutput()
+		txt := strings.TrimSpace(string(out))
+		if txt == "" {
+			fmt.Println("No running LlamaMesh background processes found.")
+		} else {
+			fmt.Println(txt)
+		}
+		return
+	}
+	for _, name := range []string{"ggml-rpc-server", "rpc-server", "llama-server"} {
+		_ = exec.Command("pkill", "-f", name).Run()
+	}
+	fmt.Println("Stopped LlamaMesh worker/coordinator child processes.")
 }
 
 func isInteractiveStdin() bool {

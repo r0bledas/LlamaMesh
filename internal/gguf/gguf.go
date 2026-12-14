@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/r0bledas/LlamaMesh/internal/models"
+	"github.com/r0bledas/LlamaMesh/internal/sysinfo"
 )
 
 const ggufMagic uint32 = 0x46554747 // "GGUF" LE
@@ -58,12 +59,50 @@ func ScanDirectories(dirs []string, includeMmproj bool) []models.GgufModelInfo {
 		})
 	}
 	sort.Slice(list, func(i, j int) bool {
+		if list[i].IsNonChat != list[j].IsNonChat {
+			return !list[i].IsNonChat
+		}
 		if list[i].SizeBytes != list[j].SizeBytes {
 			return list[i].SizeBytes < list[j].SizeBytes
 		}
 		return strings.ToLower(list[i].FileName) < strings.ToLower(list[j].FileName)
 	})
 	return list
+}
+
+func IsNonChatModel(arch string, fileName string) bool {
+	a := strings.ToLower(strings.TrimSpace(arch))
+	n := strings.ToLower(strings.TrimSpace(fileName))
+	nonChatArchs := []string{
+		"bert", "nomic-bert", "jina-bert", "xlm-roberta", "roberta",
+		"clip", "whisper", "flux", "sd", "sdxl", "sd3", "qwen_image",
+	}
+	for _, bad := range nonChatArchs {
+		if a == bad || strings.HasPrefix(a, bad+"-") || strings.HasPrefix(a, bad+"_") || strings.HasPrefix(a, "qwen_image") {
+			return true
+		}
+	}
+	nonChatNames := []string{
+		"mmproj", "bge-", "embed", "rerank", "minilm", "e5-", "whisper", "qwen-image", "flux-",
+	}
+	for _, kw := range nonChatNames {
+		if strings.Contains(n, kw) {
+			return true
+		}
+	}
+	return false
+}
+
+func PickDefaultChatModel(list []models.GgufModelInfo) *models.GgufModelInfo {
+	for i := range list {
+		if !list[i].IsNonChat && !list[i].IsMmproj {
+			return &list[i]
+		}
+	}
+	if len(list) > 0 {
+		return &list[0]
+	}
+	return nil
 }
 
 func ExportCatalog(list []models.GgufModelInfo, format string) string {
@@ -191,6 +230,7 @@ func InspectFile(path string) (models.GgufModelInfo, bool) {
 	if el, ok := kvInt[pfx+".embedding_length"]; ok && el > 0 {
 		m.EmbeddingLength = el
 	}
+	m.IsNonChat = m.IsMmproj || IsNonChatModel(m.Architecture, m.FileName)
 	return m, true
 }
 
@@ -257,7 +297,7 @@ func BuildPlan(
 		useMesh = false
 		plan.RoutingUsed = "local-smart"
 		plan.Suggestions = append(plan.Suggestions,
-			"SMART ROUTING: Model fits comfortably on Coordinator alone — skipping network RPC for 3-5x faster tok/s (switch Routing Mode to Force Mesh to test distributed splitting).")
+			"SMART ROUTING: Model fits comfortably on Coordinator alone -- skipping network RPC for 3-5x faster tok/s (pass --mesh or switch Routing Mode to Force Mesh to test distributed splitting).")
 	} else if useMesh {
 		plan.RoutingUsed = "distributed-mesh"
 	} else {
@@ -311,38 +351,47 @@ func BuildPlan(
 		plan.RpcEndpointsArg = strings.Join(eps, ",")
 		plan.TensorSplitArg = strings.Join(splitParts, ",")
 	}
+	if strings.TrimSpace(s.CustomTensorSplit) != "" {
+		plan.TensorSplitArg = strings.TrimSpace(s.CustomTensorSplit)
+	}
 
 	args := []string{
 		"-m", model.FilePath,
 		"--host", s.CoordinatorHost,
 		"--port", strconv.Itoa(s.CoordinatorPort),
-		"-c", strconv.Itoa(inf.ContextSize),
+		"-c", strconv.Itoa(maxInt(0, inf.ContextSize)),
 		"-t", strconv.Itoa(maxInt(1, inf.Threads)),
-		"-b", strconv.Itoa(inf.BatchSize),
-		"-ub", strconv.Itoa(inf.UBatchSize),
+		"-b", strconv.Itoa(maxInt(1, inf.BatchSize)),
+		"-ub", strconv.Itoa(maxInt(1, inf.UBatchSize)),
 	}
 	if plan.RpcEndpointsArg != "" {
-		args = append(args, "--rpc", plan.RpcEndpointsArg, "-ngl", strconv.Itoa(maxInt(1, inf.GpuLayers)))
-		if len(plan.Allocations) > 1 && plan.TensorSplitArg != "" {
+		args = append(args, "--rpc", plan.RpcEndpointsArg, "-ngl", strconv.Itoa(maxInt(0, inf.GpuLayers)))
+		if (len(plan.Allocations) > 1 || strings.TrimSpace(s.CustomTensorSplit) != "") && plan.TensorSplitArg != "" {
 			args = append(args, "-ts", plan.TensorSplitArg)
 		}
 	} else if inf.GpuLayers > 0 {
 		args = append(args, "-ngl", strconv.Itoa(inf.GpuLayers))
+		if strings.TrimSpace(s.CustomTensorSplit) != "" {
+			args = append(args, "-ts", strings.TrimSpace(s.CustomTensorSplit))
+		}
 	}
-	if !strings.EqualFold(inf.KvCacheTypeK, "f16") && inf.KvCacheTypeK != "" {
-		args = append(args, "-ctk", inf.KvCacheTypeK)
+	if !strings.EqualFold(inf.KvCacheTypeK, "f16") && strings.TrimSpace(inf.KvCacheTypeK) != "" {
+		args = append(args, "-ctk", strings.TrimSpace(inf.KvCacheTypeK))
 	}
-	if !strings.EqualFold(inf.KvCacheTypeV, "f16") && inf.KvCacheTypeV != "" {
-		args = append(args, "-ctv", inf.KvCacheTypeV)
+	if !strings.EqualFold(inf.KvCacheTypeV, "f16") && strings.TrimSpace(inf.KvCacheTypeV) != "" {
+		args = append(args, "-ctv", strings.TrimSpace(inf.KvCacheTypeV))
 	}
-	if strings.EqualFold(inf.FlashAttention, "on") {
-		args = append(args, "-fa", "on")
+	if fa := strings.TrimSpace(inf.FlashAttention); fa != "" && !strings.EqualFold(fa, "auto") {
+		args = append(args, "-fa", fa)
 	}
 	if inf.Mlock {
 		args = append(args, "--mlock")
 	}
 	if inf.NoMmap {
 		args = append(args, "--no-mmap")
+	}
+	if extra := sysinfo.SplitCliArgs(s.ExtraServerArgs); len(extra) > 0 {
+		args = append(args, extra...)
 	}
 
 	plan.CliArgs = args

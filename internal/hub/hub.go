@@ -1,14 +1,196 @@
 package hub
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
+	"sort"
 	"strings"
 	"time"
 )
+
+var (
+	hfQuantRe = regexp.MustCompile(`(?i)(UD-I?Q[0-9]+_[A-Z0-9_]+|I?Q[0-9]+_[A-Z0-9_]+|Q[0-9]+_[0-9]|BF16|F16|F32|MXFP4)`)
+	hfSplitRe = regexp.MustCompile(`(?i)-0000[0-9]-of-000[0-9]+\.gguf$`)
+)
+
+type HfRepoSummary struct {
+	ID           string `json:"id"`
+	Author       string `json:"author"`
+	Downloads    int64  `json:"downloads"`
+	Likes        int64  `json:"likes"`
+	PipelineTag  string `json:"pipelineTag"`
+	LastModified string `json:"lastModified"`
+}
+
+type HfGgufFile struct {
+	RepoID       string  `json:"repoId"`
+	RFilename    string  `json:"rfilename"`
+	FileName     string  `json:"fileName"`
+	Quantization string  `json:"quantization"`
+	SizeBytes    int64   `json:"sizeBytes"`
+	SizeMb       int64   `json:"sizeMb"`
+	SizeGb       float64 `json:"sizeGb"`
+	EstimatedMb  int64   `json:"estimatedTotalMb"`
+	DownloadURL  string  `json:"downloadUrl"`
+	IsMmproj     bool    `json:"isMmproj"`
+	IsSplitPart  bool    `json:"isSplitPart"`
+}
+
+func SearchHuggingFaceGguf(query string, limit int) ([]HfRepoSummary, error) {
+	if limit <= 0 || limit > 40 {
+		limit = 16
+	}
+	q := strings.TrimSpace(query)
+	apiUrl := fmt.Sprintf("https://huggingface.co/api/models?filter=gguf&sort=downloads&direction=-1&limit=%d", limit)
+	if q != "" {
+		apiUrl += "&search=" + url.QueryEscape(q)
+	}
+	client := &http.Client{Timeout: 12 * time.Second}
+	req, err := http.NewRequest("GET", apiUrl, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "LlamaMesh/1.0")
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("could not reach Hugging Face Hub: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return nil, fmt.Errorf("Hugging Face Hub returned HTTP %d", resp.StatusCode)
+	}
+	var raw []struct {
+		ID           string `json:"id"`
+		ModelID      string `json:"modelId"`
+		Author       string `json:"author"`
+		Downloads    int64  `json:"downloads"`
+		Likes        int64  `json:"likes"`
+		PipelineTag  string `json:"pipeline_tag"`
+		LastModified string `json:"lastModified"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+		return nil, err
+	}
+	out := make([]HfRepoSummary, 0, len(raw))
+	for _, r := range raw {
+		id := r.ID
+		if id == "" {
+			id = r.ModelID
+		}
+		if id == "" {
+			continue
+		}
+		author := r.Author
+		if author == "" && strings.Contains(id, "/") {
+			author = strings.SplitN(id, "/", 2)[0]
+		}
+		out = append(out, HfRepoSummary{
+			ID:           id,
+			Author:       author,
+			Downloads:    r.Downloads,
+			Likes:        r.Likes,
+			PipelineTag:  r.PipelineTag,
+			LastModified: r.LastModified,
+		})
+	}
+	return out, nil
+}
+
+func ListRepoGgufFiles(repoID string) ([]HfGgufFile, error) {
+	cleanRepo := strings.TrimSpace(repoID)
+	cleanRepo = strings.TrimPrefix(cleanRepo, "https://huggingface.co/")
+	cleanRepo = strings.TrimPrefix(cleanRepo, "http://huggingface.co/")
+	cleanRepo = strings.TrimPrefix(cleanRepo, "https://hf.co/")
+	cleanRepo = strings.TrimPrefix(cleanRepo, "hf.co/")
+	cleanRepo = strings.Trim(cleanRepo, "/")
+	parts := strings.Split(cleanRepo, "/")
+	if len(parts) < 2 || parts[0] == "" || parts[1] == "" {
+		return nil, fmt.Errorf("invalid Hugging Face repo %q (expected owner/repo)", repoID)
+	}
+	cleanRepo = parts[0] + "/" + parts[1]
+
+	apiUrl := fmt.Sprintf("https://huggingface.co/api/models/%s/%s?blobs=true", url.PathEscape(parts[0]), url.PathEscape(parts[1]))
+	client := &http.Client{Timeout: 12 * time.Second}
+	req, err := http.NewRequest("GET", apiUrl, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "LlamaMesh/1.0")
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("could not inspect Hugging Face repo %s: %w", cleanRepo, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return nil, fmt.Errorf("Hugging Face repo %s returned HTTP %d", cleanRepo, resp.StatusCode)
+	}
+	var payload struct {
+		Siblings []struct {
+			RFilename string `json:"rfilename"`
+			Size      int64  `json:"size"`
+			LFS       struct {
+				Size int64 `json:"size"`
+			} `json:"lfs"`
+		} `json:"siblings"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		return nil, err
+	}
+
+	var files []HfGgufFile
+	for _, sib := range payload.Siblings {
+		if !strings.HasSuffix(strings.ToLower(sib.RFilename), ".gguf") {
+			continue
+		}
+		sz := sib.Size
+		if sz <= 0 && sib.LFS.Size > 0 {
+			sz = sib.LFS.Size
+		}
+		base := filepath.Base(sib.RFilename)
+		quant := "GGUF"
+		if m := hfQuantRe.FindStringSubmatch(base); len(m) >= 2 {
+			quant = strings.ToUpper(m[1])
+		}
+		var segs []string
+		for _, seg := range strings.Split(sib.RFilename, "/") {
+			segs = append(segs, url.PathEscape(seg))
+		}
+		dlUrl := fmt.Sprintf("https://huggingface.co/%s/resolve/main/%s", cleanRepo, strings.Join(segs, "/"))
+		szMb := sz / (1024 * 1024)
+		estTotal := szMb + int64(float64(szMb)*0.12) + 650
+		lowBase := strings.ToLower(base)
+		files = append(files, HfGgufFile{
+			RepoID:       cleanRepo,
+			RFilename:    sib.RFilename,
+			FileName:     base,
+			Quantization: quant,
+			SizeBytes:    sz,
+			SizeMb:       szMb,
+			SizeGb:       math.Round((float64(sz)/(1024*1024*1024))*100) / 100,
+			EstimatedMb:  estTotal,
+			DownloadURL:  dlUrl,
+			IsMmproj:     strings.Contains(lowBase, "mmproj"),
+			IsSplitPart:  hfSplitRe.MatchString(base),
+		})
+	}
+	sort.Slice(files, func(i, j int) bool {
+		if files[i].IsMmproj != files[j].IsMmproj {
+			return !files[i].IsMmproj
+		}
+		if files[i].SizeBytes != files[j].SizeBytes {
+			return files[i].SizeBytes < files[j].SizeBytes
+		}
+		return strings.ToLower(files[i].FileName) < strings.ToLower(files[j].FileName)
+	})
+	return files, nil
+}
 
 type CuratedPreset struct {
 	ID          string  `json:"id"`
@@ -79,13 +261,58 @@ func ResolveTarget(idOrUrl string) (url string, fileName string, err error) {
 		if strings.Contains(clean, "huggingface.co/") && strings.Contains(clean, "/blob/") {
 			clean = strings.Replace(clean, "/blob/", "/resolve/", 1)
 		}
-		base := filepath.Base(strings.Split(clean, "?")[0])
-		if !strings.HasSuffix(strings.ToLower(base), ".gguf") {
-			return "", "", fmt.Errorf("URL must point to a .gguf file (got %s)", base)
+		if strings.HasSuffix(strings.ToLower(strings.Split(clean, "?")[0]), ".gguf") {
+			base := filepath.Base(strings.Split(clean, "?")[0])
+			return clean, base, nil
 		}
-		return clean, base, nil
+		// Allow pasting a Hugging Face repo URL like https://huggingface.co/owner/repo
+		clean = strings.TrimPrefix(clean, "https://huggingface.co/")
+		clean = strings.TrimPrefix(clean, "http://huggingface.co/")
+		clean = strings.TrimPrefix(clean, "https://hf.co/")
 	}
-	return "", "", fmt.Errorf("unknown preset %q (use preset ID like qwen2.5-1.5b or a direct https://.../*.gguf URL)", clean)
+
+	// Support shorthand owner/repo or owner/repo:Q4_K_M (like Ollama / hf.co/owner/repo:quant)
+	clean = strings.TrimPrefix(clean, "hf.co/")
+	if strings.Contains(clean, "/") && !strings.Contains(clean, " ") {
+		repoPart := clean
+		wantQuant := ""
+		if idx := strings.Index(clean, ":"); idx > 0 {
+			repoPart = clean[:idx]
+			wantQuant = strings.ToUpper(strings.TrimSpace(clean[idx+1:]))
+		}
+		files, err := ListRepoGgufFiles(repoPart)
+		if err != nil {
+			return "", "", err
+		}
+		var usable []HfGgufFile
+		for _, f := range files {
+			if !f.IsMmproj && !f.IsSplitPart {
+				usable = append(usable, f)
+			}
+		}
+		if len(usable) == 0 {
+			return "", "", fmt.Errorf("no single-file .gguf weights found in %s", repoPart)
+		}
+		if wantQuant != "" {
+			for _, f := range usable {
+				if strings.EqualFold(f.Quantization, wantQuant) || strings.Contains(strings.ToUpper(f.FileName), wantQuant) {
+					return f.DownloadURL, f.FileName, nil
+				}
+			}
+			return "", "", fmt.Errorf("quantization %q not found in %s (run 'llamamesh files %s' to list files)", wantQuant, repoPart, repoPart)
+		}
+		prefs := []string{"Q4_K_M", "Q4_K_S", "IQ4_XS", "Q5_K_M", "Q4_0", "Q8_0"}
+		for _, p := range prefs {
+			for _, f := range usable {
+				if strings.EqualFold(f.Quantization, p) {
+					return f.DownloadURL, f.FileName, nil
+				}
+			}
+		}
+		return usable[0].DownloadURL, usable[0].FileName, nil
+	}
+
+	return "", "", fmt.Errorf("unknown target %q (use preset ID, owner/repo[:Q4_K_M], or direct https://.../*.gguf URL)", clean)
 }
 
 func DownloadGguf(idOrUrl string, destDir string, onProgress func(stage string, pct int)) (string, error) {

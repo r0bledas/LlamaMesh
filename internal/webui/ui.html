@@ -212,7 +212,7 @@
           <div class="panel-body">
             <div style="color:var(--muted);">Run this on helper laptops/PCs to donate free RAM/VRAM to your Coordinator automatically over LAN or Tailscale.</div>
             <div class="kv-row"><span>LOCAL IP / RPC PORT</span><strong id="localEndpointLabel">--</strong></div>
-            <div class="kv-row"><span>SAFE RAM CONTRIBUTION (70% FREE)</span><strong id="localSafeRamLabel">--</strong></div>
+            <div class="kv-row"><span>WORKER RAM BUDGET</span><strong id="localSafeRamLabel">--</strong></div>
             <div class="kv-row"><span>HARDWARE BACKEND</span><strong id="localGpuLabel">--</strong></div>
             <div style="display:flex;gap:8px;margin-top:4px;">
               <button class="btn btn-invert" id="toggleWorkerBtn" type="button">JOIN MESH AS WORKER</button>
@@ -240,6 +240,7 @@
               <strong id="fitNumbersLabel">-- / -- MB</strong>
             </div>
             <div class="bar-track"><div class="bar-fill" id="fitBarFill"></div></div>
+            <div id="allocationsBox" style="display:flex;flex-direction:column;gap:3px;font-size:11px;"></div>
             <div id="fitHintsBox" style="font-size:11px;color:var(--muted);"></div>
 
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:2px;">
@@ -302,6 +303,42 @@
     <section id="tab-hub" class="hidden">
       <div class="panel">
         <div class="panel-head">
+          <span>HUGGING FACE GGUF HUB // LIVE SEARCH &amp; QUANTIZATION PICKER</span>
+          <button class="btn btn-sm" id="hfTrendingBtn" type="button">TOP TRENDING GGUF</button>
+        </div>
+        <div class="panel-body">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input id="hfSearchInp" class="input" style="flex:1;" placeholder="Search Hugging Face GGUF models (qwen2.5, llama-3.2, gemma, deepseek, mistral)...">
+            <button class="btn btn-invert" id="hfSearchBtn" type="button">SEARCH HF HUB</button>
+          </div>
+          <div id="hfFilesPanel" class="panel hidden" style="border-color:#fff;margin-top:4px;">
+            <div class="panel-head">
+              <span id="hfFilesTitle">REPO QUANTIZATIONS</span>
+              <button class="btn btn-sm" id="hfCloseFilesBtn" type="button">CLOSE</button>
+            </div>
+            <div class="panel-body" id="hfFilesList"></div>
+          </div>
+          <div class="nodes-grid" id="hfResultsGrid">
+            <div style="color:var(--muted);">Search any model family above or click TOP TRENDING GGUF to browse live Hugging Face GGUF repositories with automatic Cluster RAM Fit badges.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <span>LAN BINARY SHARING DEPOT // PRELOAD ALL CROSS-OS BINARIES FOR OFFLINE PEERS</span>
+          <button class="btn btn-invert btn-sm" id="preloadDepotBtn" type="button">PRELOAD ALL OS BINARIES</button>
+        </div>
+        <div class="panel-body">
+          <div style="color:var(--muted);">Pre-cache Windows, macOS, and Linux binaries (both LlamaMesh + official llama.cpp CPU/Vulkan/Metal engines) so helper machines on an offline Ethernet switch or air-gapped Wi-Fi can install &amp; join straight from this computer over LAN with zero internet.</div>
+          <div class="kv-row"><span>DEPOT CACHE STATUS</span><strong id="depotSummaryLabel">--</strong></div>
+          <div class="kv-row"><span>LAN ONBOARDING PORTAL</span><strong id="depotPortalUrlLabel">--</strong></div>
+          <div class="cmd-box" id="depotOneLinersBox">irm http://127.0.0.1:50050/depot/install.ps1 | iex</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
           <span>ZERO-COPY EXISTING FOLDERS // LM STUDIO &amp; DOWNLOADS</span>
           <button class="btn btn-invert btn-sm" id="linkExternalBtn" type="button">AUTO-LINK EXISTING FOLDERS</button>
         </div>
@@ -313,12 +350,12 @@
 
       <div class="panel">
         <div class="panel-head">
-          <span>DOWNLOAD CURATED STARTER GGUF MODELS (RESUMABLE)</span>
+          <span>CURATED STARTER GGUF PRESETS &amp; DIRECT URL / REPO PULL (RESUMABLE)</span>
         </div>
         <div class="panel-body">
           <div class="nodes-grid" id="presetsGrid"></div>
           <div style="border-top:1px solid #222;padding-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
-            <input id="customHfUrlInp" class="input" style="flex:1;" placeholder="Paste any Hugging Face .gguf URL (blob or resolve links both work)...">
+            <input id="customHfUrlInp" class="input" style="flex:1;" placeholder="Paste owner/repo:Q4_K_M or any Hugging Face .gguf URL (blob or resolve links both work)...">
             <button class="btn btn-invert" id="pullCustomUrlBtn" type="button">PULL GGUF</button>
           </div>
         </div>
@@ -359,10 +396,23 @@
     <section id="tab-settings" class="hidden">
       <div class="panel">
         <div class="panel-head">
-          <span>CLUSTER &amp; INFERENCE PARAMETERS (ELLAMA ENGINE CONTROLS)</span>
+          <span>UNRESTRICTED CLUSTER &amp; LLAMA.CPP ENGINE CONTROLS (FULL OVERRIDE ACCESS)</span>
           <button class="btn btn-invert btn-sm" id="saveSettingsBtn" type="button">SAVE SETTINGS</button>
         </div>
         <div class="panel-body">
+          <datalist id="ctxPresets">
+            <option value="0">0 (Model Native Max)</option>
+            <option value="2048"></option><option value="4096"></option><option value="8192"></option>
+            <option value="16384"></option><option value="32768"></option><option value="65536"></option><option value="131072"></option>
+          </datalist>
+          <datalist id="kvPresets">
+            <option value="f16"></option><option value="bf16"></option><option value="q8_0"></option>
+            <option value="q5_1"></option><option value="q5_0"></option><option value="q4_1"></option>
+            <option value="q4_0"></option><option value="iq4_nl"></option>
+          </datalist>
+          <datalist id="faPresets">
+            <option value="auto"></option><option value="on"></option><option value="off"></option>
+          </datalist>
           <div class="form-grid">
             <div class="field"><label>NODE NAME</label><input id="setNodeName" class="input"></div>
             <div class="field"><label>MODELS DIRECTORY</label><input id="setModelsDir" class="input"></div>
@@ -370,26 +420,41 @@
             <div class="field"><label>COORDINATOR PORT</label><input id="setCoordPort" type="number" class="input"></div>
             <div class="field"><label>RPC WORKER PORT</label><input id="setRpcPort" type="number" class="input"></div>
             <div class="field"><label>PAIRING PIN (EMPTY = OPEN LAN)</label><input id="setAuthPin" type="password" class="input"></div>
-            <div class="field"><label>WORKER SAFE RAM RATIO (0.2-0.9)</label><input id="setShareRatio" type="number" step="0.05" class="input"></div>
-            <div class="field"><label>CONTEXT SIZE (-c)</label>
-              <select id="setCtx" class="select">
-                <option value="2048">2048</option><option value="4096">4096</option>
-                <option value="8192">8192 (Default)</option><option value="16384">16384</option>
-                <option value="32768">32768</option><option value="65536">65536</option>
-              </select>
-            </div>
-            <div class="field"><label>KV CACHE QUANT K (-ctk)</label>
-              <select id="setCtk" class="select"><option value="f16">f16</option><option value="q8_0">q8_0 (Saves RAM)</option><option value="q4_0">q4_0 (Max Save)</option></select>
-            </div>
-            <div class="field"><label>KV CACHE QUANT V (-ctv)</label>
-              <select id="setCtv" class="select"><option value="f16">f16</option><option value="q8_0">q8_0 (Saves RAM)</option><option value="q4_0">q4_0 (Max Save)</option></select>
-            </div>
+            <div class="field"><label>WORKER RAM RATIO (e.g. 0.70 or 1.00)</label><input id="setShareRatio" type="number" step="0.05" class="input"></div>
+            <div class="field"><label>EXPLICIT WORKER RAM MB (0 = USE RATIO)</label><input id="setMaxMemMb" type="number" class="input" placeholder="0 = Auto Ratio"></div>
+            <div class="field"><label>WORKER RPC DEVICE (-d, OPTIONAL)</label><input id="setRpcDevice" class="input" placeholder="Auto (or Vulkan0, CUDA0, CPU)"></div>
+            <div class="field"><label>CONTEXT SIZE (-c, ANY INT / 0=MAX)</label><input id="setCtx" type="number" list="ctxPresets" class="input"></div>
+            <div class="field"><label>KV CACHE TYPE K (-ctk, ANY TYPE)</label><input id="setCtk" list="kvPresets" class="input" placeholder="f16, q8_0, q4_0, iq4_nl..."></div>
+            <div class="field"><label>KV CACHE TYPE V (-ctv, ANY TYPE)</label><input id="setCtv" list="kvPresets" class="input" placeholder="f16, q8_0, q4_0, iq4_nl..."></div>
+            <div class="field"><label>BATCH SIZE (-b)</label><input id="setBatch" type="number" class="input"></div>
+            <div class="field"><label>MICRO-BATCH SIZE (-ub)</label><input id="setUBatch" type="number" class="input"></div>
             <div class="field"><label>CPU THREADS (-t)</label><input id="setThreads" type="number" class="input"></div>
             <div class="field"><label>GPU / RPC LAYERS (-ngl)</label><input id="setNgl" type="number" class="input"></div>
-            <div class="field"><label>FLASH ATTENTION (-fa)</label>
-              <select id="setFa" class="select"><option value="auto">auto</option><option value="on">on</option><option value="off">off</option></select>
-            </div>
+            <div class="field"><label>CUSTOM TENSOR SPLIT (-ts, OPTIONAL)</label><input id="setCustomTs" class="input" placeholder="Auto (or e.g. 3,1 or 50,50)"></div>
+            <div class="field"><label>FLASH ATTENTION (-fa)</label><input id="setFa" list="faPresets" class="input"></div>
             <div class="field"><label>TEMPERATURE</label><input id="setTemp" type="number" step="0.05" class="input"></div>
+            <div class="field"><label>TOP-P</label><input id="setTopP" type="number" step="0.05" class="input"></div>
+          </div>
+          <div style="display:flex;gap:18px;flex-wrap:wrap;padding-top:6px;">
+            <label style="font-size:11px;display:flex;align-items:center;gap:6px;">
+              <input type="checkbox" id="setUnrestrictedMem"> UNRESTRICTED WORKER MEMORY (PASS NO -m CAP TO RPC-SERVER)
+            </label>
+            <label style="font-size:11px;display:flex;align-items:center;gap:6px;">
+              <input type="checkbox" id="setMlock"> LOCK MODEL IN RAM (--mlock)
+            </label>
+            <label style="font-size:11px;display:flex;align-items:center;gap:6px;">
+              <input type="checkbox" id="setNoMmap"> DISABLE MMAP (--no-mmap)
+            </label>
+          </div>
+          <div class="grid-2" style="padding-top:6px;">
+            <div class="field">
+              <label>RAW EXTRA LLAMA-SERVER CLI FLAGS (APPENDED VERBATIM, NO RESTRICTIONS)</label>
+              <input id="setExtraServer" class="input" placeholder="e.g. --parallel 4 --cont-batching --rope-freq-base 1000000 --no-kv-offload">
+            </div>
+            <div class="field">
+              <label>RAW EXTRA GGML-RPC-SERVER CLI FLAGS (APPENDED VERBATIM)</label>
+              <input id="setExtraWorker" class="input" placeholder="e.g. -c or custom device/backend flags">
+            </div>
           </div>
           <div style="border-top:1px solid #222;padding-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             <button class="btn" id="reinstallLlamaBtn" type="button">UPDATE / REINSTALL LLAMA.CPP</button>
@@ -514,7 +579,10 @@
       wBadge.textContent = state.workerRunning ? 'ACTIVE' : 'STOPPED';
       wBadge.className = 'badge ' + (state.workerRunning ? 'badge-on' : '');
       document.getElementById('localEndpointLabel').textContent = `${loc.primaryIp}:${loc.rpcPort}`;
-      document.getElementById('localSafeRamLabel').textContent = `${loc.safeRpcMemoryMb} MB (of ${loc.availableRamMb} MB free / ${loc.totalRamMb} MB total)`;
+      const memMode = state.settings.unrestrictedMemory
+        ? `UNRESTRICTED (${loc.totalRamMb} MB total)`
+        : `${loc.safeRpcMemoryMb} MB (${loc.availableRamMb} MB free / ${loc.totalRamMb} MB total)`;
+      document.getElementById('localSafeRamLabel').textContent = memMode;
       document.getElementById('localGpuLabel').textContent = loc.gpuSummary;
       document.getElementById('toggleWorkerBtn').textContent = state.workerRunning ? 'STOP WORKER' : 'JOIN MESH AS WORKER';
 
@@ -533,17 +601,23 @@
           sel.innerHTML = `<option value="">No .gguf files in ${esc(state.settings.modelsDirectory)}/ — drop a GGUF file there</option>`;
         } else {
           sel.innerHTML = state.models.map(m =>
-            `<option value="${esc(m.filePath)}">${esc(m.fileName)} (${m.sizeGb} GB • ${esc(m.quantization)} • ${esc(m.architecture)})</option>`
+            `<option value="${esc(m.filePath)}">${esc(m.fileName)} (${m.sizeGb} GB | ${esc(m.quantization)} | ${esc(m.architecture)}${m.isNonChat ? ' | NON-CHAT' : ''})</option>`
           ).join('');
           if (state.selectedModel) sel.value = state.selectedModel.filePath;
         }
       }
 
-      // Memory fit bar
+      // Memory fit bar + Per-node Tensor Split breakdown
       document.getElementById('fitStatusLabel').textContent = plan.fits ? 'CLUSTER MEMORY FIT // READY' : 'CLUSTER MEMORY FIT // INSUFFICIENT RAM';
       document.getElementById('fitNumbersLabel').textContent = `${plan.requiredTotalMb} MB NEEDED / ${plan.totalClusterMb} MB POOLED`;
       const pct = plan.totalClusterMb > 0 ? Math.min(100, Math.round((plan.requiredTotalMb * 100) / plan.totalClusterMb)) : 0;
       document.getElementById('fitBarFill').style.width = pct + '%';
+      const allocBox = document.getElementById('allocationsBox');
+      if (allocBox) {
+        allocBox.innerHTML = (plan.allocations || []).map(a =>
+          `<div class="kv-row"><span>SLICE // ${esc(a.name)} (${esc(a.endpoint)})</span><strong>${a.contributedMb} MB (${a.splitPercent}%)</strong></div>`
+        ).join('');
+      }
 
       const hints = [...(plan.warnings || []), ...(plan.suggestions || [])];
       document.getElementById('fitHintsBox').textContent = hints.join(' • ');
@@ -600,6 +674,18 @@
         const det = state.detectedExternal || [];
         extBox.textContent = `Linked extra folders: ${linked.length ? linked.join(', ') : 'none'} | Detected on disk: ${det.length ? det.join(', ') : 'none'}`;
       }
+      const dep = state.depot || {};
+      const depSum = document.getElementById('depotSummaryLabel');
+      if (depSum) {
+        const mCnt = (dep.llamameshFiles || []).length;
+        const lCnt = (dep.llamaCppFiles || []).length;
+        depSum.textContent = `${dep.totalFiles || 0} archives cached (${mCnt} LlamaMesh OS bins + ${lCnt} llama.cpp OS bundles // ${dep.totalSizeMb || 0} MB)`;
+      }
+      const depUrlEl = document.getElementById('depotPortalUrlLabel');
+      const peerHost = `${loc.primaryIp}:${state.settings.agentPort}`;
+      if (depUrlEl) depUrlEl.textContent = `http://${peerHost}/depot`;
+      const depCmdEl = document.getElementById('depotOneLinersBox');
+      if (depCmdEl) depCmdEl.textContent = `Windows LAN Join : irm http://${peerHost}/depot/install.ps1 | iex\nmacOS/Linux Join : curl -fsSL http://${peerHost}/depot/install.sh | sh`;
 
       if (!window.__settingsLoaded) {
         populateSettingsForm(state.settings);
@@ -615,13 +701,24 @@
       document.getElementById('setRpcPort').value = s.rpcPort;
       document.getElementById('setAuthPin').value = s.authPin || '';
       document.getElementById('setShareRatio').value = s.workerShareRatio;
+      document.getElementById('setMaxMemMb').value = s.workerMaxMemoryMb || 0;
+      document.getElementById('setUnrestrictedMem').checked = !!s.unrestrictedMemory;
+      document.getElementById('setRpcDevice').value = s.rpcDevice || '';
+      document.getElementById('setCustomTs').value = s.customTensorSplit || '';
+      document.getElementById('setExtraServer').value = s.extraServerArgs || '';
+      document.getElementById('setExtraWorker').value = s.extraWorkerArgs || '';
       document.getElementById('setCtx').value = String(s.inference.contextSize);
       document.getElementById('setCtk').value = s.inference.kvCacheTypeK;
       document.getElementById('setCtv').value = s.inference.kvCacheTypeV;
+      document.getElementById('setBatch').value = s.inference.batchSize || 2048;
+      document.getElementById('setUBatch').value = s.inference.uBatchSize || 512;
       document.getElementById('setThreads').value = s.inference.threads;
       document.getElementById('setNgl').value = s.inference.gpuLayers;
       document.getElementById('setFa').value = s.inference.flashAttention;
       document.getElementById('setTemp').value = s.inference.temperature;
+      document.getElementById('setTopP').value = s.inference.topP || 0.90;
+      document.getElementById('setMlock').checked = !!s.inference.mlock;
+      document.getElementById('setNoMmap').checked = !!s.inference.noMmap;
     }
 
     window.remoteWorker = async (host, agentPort, start) => {
@@ -648,9 +745,82 @@
 
     document.getElementById('pullCustomUrlBtn').addEventListener('click', () => {
       const u = document.getElementById('customHfUrlInp').value.trim();
-      if (!u) return toast('PASTE A .GGUF URL');
+      if (!u) return toast('PASTE OWNER/REPO:QUANT OR .GGUF URL');
       window.pullModel(u);
     });
+
+    async function runHfSearch(q) {
+      const grid = document.getElementById('hfResultsGrid');
+      grid.innerHTML = '<div>Querying Hugging Face GGUF Hub...</div>';
+      try {
+        const data = await api('/api/hf/search?q=' + encodeURIComponent(q || ''));
+        const list = data.results || [];
+        if (list.length === 0) {
+          grid.innerHTML = '<div style="color:var(--muted);">No GGUF repositories matched your query.</div>';
+          return;
+        }
+        grid.innerHTML = list.map(r => `
+          <div class="node-card">
+            <strong style="word-break:break-all;">${esc(r.id)}</strong>
+            <div class="kv-row"><span>DOWNLOADS / LIKES</span><strong>${Number(r.downloads || 0).toLocaleString()} / ${r.likes || 0}</strong></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
+              <button class="btn btn-invert btn-sm" onclick="inspectHfRepo('${esc(r.id)}')">BROWSE QUANTS</button>
+              <button class="btn btn-sm" onclick="pullModel('${esc(r.id)}:Q4_K_M')">QUICK PULL Q4_K_M</button>
+            </div>
+          </div>
+        `).join('');
+      } catch (e) {
+        grid.innerHTML = `<div style="color:var(--muted);">Search error: ${esc(e.message)}</div>`;
+      }
+    }
+
+    window.inspectHfRepo = async (repo) => {
+      const panel = document.getElementById('hfFilesPanel');
+      const box = document.getElementById('hfFilesList');
+      document.getElementById('hfFilesTitle').textContent = 'QUANTIZATIONS // ' + repo;
+      panel.classList.remove('hidden');
+      box.innerHTML = '<div>Fetching .gguf quantizations and sizes...</div>';
+      try {
+        const data = await api('/api/hf/files?repo=' + encodeURIComponent(repo));
+        const files = (data.files || []).filter(f => !f.isMmproj && !f.isSplitPart);
+        const poolMb = (state && state.plan && state.plan.totalClusterMb) ? state.plan.totalClusterMb : 4096;
+        if (files.length === 0) {
+          box.innerHTML = '<div style="color:var(--muted);">No single-file .gguf weights found in this repository.</div>';
+          return;
+        }
+        box.innerHTML = files.map(f => {
+          const fits = f.estimatedTotalMb <= poolMb;
+          const badgeTxt = fits ? `FITS POOL (${f.estimatedTotalMb} / ${poolMb} MB)` : `NEEDS +${f.estimatedTotalMb - poolMb} MB`;
+          return `
+            <div class="kv-row" style="padding:6px 0;">
+              <div>
+                <strong>${esc(f.quantization)}</strong> <span style="color:var(--muted);">${esc(f.fileName)} (${f.sizeGb} GB)</span>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <span class="badge ${fits ? 'badge-on' : 'badge-warn'}">${esc(badgeTxt)}</span>
+                <button class="btn btn-invert btn-sm" onclick="pullModel('${esc(f.downloadUrl)}')">PULL</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (e) {
+        box.innerHTML = `<div>Error: ${esc(e.message)}</div>`;
+      }
+    };
+
+    document.getElementById('hfSearchBtn').addEventListener('click', () => runHfSearch(document.getElementById('hfSearchInp').value));
+    document.getElementById('hfSearchInp').addEventListener('keydown', (e) => { if (e.key === 'Enter') runHfSearch(e.target.value); });
+    document.getElementById('hfTrendingBtn').addEventListener('click', () => runHfSearch(''));
+    document.getElementById('hfCloseFilesBtn').addEventListener('click', () => document.getElementById('hfFilesPanel').classList.add('hidden'));
+    document.getElementById('preloadDepotBtn').addEventListener('click', async () => {
+      try {
+        await api('/api/preload-depot', 'POST', {});
+        switchTab('dashboard');
+        toast('PRELOADING ALL CROSS-OS BINARIES INTO LAN DEPOT...');
+        pollStatus();
+      } catch (e) { toast(e.message); }
+    });
+
     document.getElementById('linkExternalBtn').addEventListener('click', async () => {
       try {
         const res = await api('/api/import-external-dirs', 'POST', {});
@@ -754,13 +924,26 @@
       s.rpcPort = parseInt(document.getElementById('setRpcPort').value || '50052', 10);
       s.authPin = document.getElementById('setAuthPin').value;
       s.workerShareRatio = parseFloat(document.getElementById('setShareRatio').value || '0.70');
-      s.inference.contextSize = parseInt(document.getElementById('setCtx').value || '8192', 10);
-      s.inference.kvCacheTypeK = document.getElementById('setCtk').value;
-      s.inference.kvCacheTypeV = document.getElementById('setCtv').value;
+      s.workerMaxMemoryMb = parseInt(document.getElementById('setMaxMemMb').value || '0', 10);
+      s.unrestrictedMemory = document.getElementById('setUnrestrictedMem').checked;
+      s.rpcDevice = document.getElementById('setRpcDevice').value.trim();
+      s.customTensorSplit = document.getElementById('setCustomTs').value.trim();
+      s.extraServerArgs = document.getElementById('setExtraServer').value.trim();
+      s.extraWorkerArgs = document.getElementById('setExtraWorker').value.trim();
+      const parsedCtx = parseInt(document.getElementById('setCtx').value, 10);
+      s.inference.contextSize = Number.isNaN(parsedCtx) ? 8192 : parsedCtx;
+      s.inference.kvCacheTypeK = document.getElementById('setCtk').value.trim() || 'f16';
+      s.inference.kvCacheTypeV = document.getElementById('setCtv').value.trim() || 'f16';
+      s.inference.batchSize = parseInt(document.getElementById('setBatch').value || '2048', 10);
+      s.inference.uBatchSize = parseInt(document.getElementById('setUBatch').value || '512', 10);
       s.inference.threads = parseInt(document.getElementById('setThreads').value || '4', 10);
-      s.inference.gpuLayers = parseInt(document.getElementById('setNgl').value || '999', 10);
-      s.inference.flashAttention = document.getElementById('setFa').value;
+      const parsedNgl = parseInt(document.getElementById('setNgl').value, 10);
+      s.inference.gpuLayers = Number.isNaN(parsedNgl) ? 999 : parsedNgl;
+      s.inference.flashAttention = document.getElementById('setFa').value.trim() || 'auto';
       s.inference.temperature = parseFloat(document.getElementById('setTemp').value || '0.70');
+      s.inference.topP = parseFloat(document.getElementById('setTopP').value || '0.90');
+      s.inference.mlock = document.getElementById('setMlock').checked;
+      s.inference.noMmap = document.getElementById('setNoMmap').checked;
       await api('/api/settings', 'POST', s);
       toast('SETTINGS SAVED');
       pollStatus();

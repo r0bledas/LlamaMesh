@@ -106,25 +106,57 @@ func GetMemoryMb() (totalMb int64, availMb int64) {
 }
 
 func ComputeSafeRpcMemoryMb(availMb int64, s *models.ClusterSettings) int64 {
-	if s.WorkerMaxMemoryMb > 0 {
-		capMb := max64(256, availMb-512)
-		if s.WorkerMaxMemoryMb < capMb {
-			return max64(256, s.WorkerMaxMemoryMb)
+	if s.UnrestrictedMemory {
+		totMb, _ := GetMemoryMb()
+		if totMb > availMb {
+			return totMb
 		}
-		return capMb
+		return availMb
+	}
+	// If the user explicitly specified an exact MB budget, honor it 100% without clamping
+	if s.WorkerMaxMemoryMb > 0 {
+		return s.WorkerMaxMemoryMb
 	}
 	ratio := s.WorkerShareRatio
-	if ratio < 0.20 {
-		ratio = 0.20
-	} else if ratio > 0.90 {
-		ratio = 0.90
+	if ratio <= 0 {
+		ratio = 0.70
 	}
-	cushionCap := max64(256, availMb-1024)
 	scaled := int64(float64(availMb) * ratio)
-	if scaled > cushionCap {
-		scaled = cushionCap
+	// Only apply the default 1 GB OS cushion when using standard auto-share ratios (<= 0.85)
+	if ratio <= 0.85 {
+		cushionCap := max64(256, availMb-1024)
+		if scaled > cushionCap {
+			scaled = cushionCap
+		}
 	}
-	return max64(256, scaled)
+	return max64(128, scaled)
+}
+
+func SplitCliArgs(raw string) []string {
+	var args []string
+	var cur strings.Builder
+	inSingle := false
+	inDouble := false
+	for i := 0; i < len(raw); i++ {
+		ch := raw[i]
+		switch {
+		case ch == '\'' && !inDouble:
+			inSingle = !inSingle
+		case ch == '"' && !inSingle:
+			inDouble = !inDouble
+		case (ch == ' ' || ch == '\t') && !inSingle && !inDouble:
+			if cur.Len() > 0 {
+				args = append(args, cur.String())
+				cur.Reset()
+			}
+		default:
+			cur.WriteByte(ch)
+		}
+	}
+	if cur.Len() > 0 {
+		args = append(args, cur.String())
+	}
+	return args
 }
 
 func IsTailscaleIP(ip net.IP) bool {
@@ -305,12 +337,33 @@ func BuildLocalTelemetry(s *models.ClusterSettings, rpcRunning bool, llamaVer st
 }
 
 func IsTcpPortFree(port int) bool {
-	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	if ok, _ := ProbeTcp("127.0.0.1", port, 120*time.Millisecond); ok {
+		return false
+	}
+	lnAll, err := net.Listen("tcp", fmt.Sprintf("0.0.0.0:%d", port))
 	if err != nil {
 		return false
 	}
-	_ = ln.Close()
+	_ = lnAll.Close()
+	lnLocal, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		return false
+	}
+	_ = lnLocal.Close()
 	return true
+}
+
+func FindNextFreeTcpPort(preferred int, maxOffset int) int {
+	if maxOffset < 1 {
+		maxOffset = 20
+	}
+	for offset := 0; offset <= maxOffset; offset++ {
+		cand := preferred + offset
+		if IsTcpPortFree(cand) {
+			return cand
+		}
+	}
+	return preferred
 }
 
 func ProbeTcp(host string, port int, timeout time.Duration) (bool, float64) {
@@ -339,6 +392,14 @@ func FirewallRemediationCommand(s *models.ClusterSettings) string {
 	}
 }
 
+func HasWindowsFirewallRules() bool {
+	if runtime.GOOS != "windows" {
+		return true
+	}
+	out := RunQuickCmd(2500*time.Millisecond, "netsh", "advfirewall", "firewall", "show", "rule", "name=LlamaMesh TCP")
+	return strings.Contains(out, "LlamaMesh TCP")
+}
+
 func TryConfigureWindowsFirewall(s *models.ClusterSettings) bool {
 	if runtime.GOOS != "windows" {
 		return false
@@ -347,7 +408,16 @@ func TryConfigureWindowsFirewall(s *models.ClusterSettings) bool {
 		`netsh advfirewall firewall delete rule name="LlamaMesh TCP" >nul 2>&1 & netsh advfirewall firewall delete rule name="LlamaMesh UDP" >nul 2>&1 & %s`,
 		FirewallRemediationCommand(s))
 	cmd := exec.Command("cmd", "/C", script)
-	return cmd.Run() == nil
+	if cmd.Run() == nil && HasWindowsFirewallRules() {
+		return true
+	}
+	// Non-admin shell fallback: request interactive Windows UAC elevation with a 25s timeout
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	defer cancel()
+	escaped := strings.ReplaceAll(script, `'`, `''`)
+	psUac := fmt.Sprintf(`Start-Process -FilePath cmd.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '/C %s'`, escaped)
+	_ = exec.CommandContext(ctx, "powershell", "-NoProfile", "-Command", psUac).Run()
+	return HasWindowsFirewallRules()
 }
 
 type SleepGuard struct {

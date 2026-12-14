@@ -132,35 +132,53 @@ func Run(mgr *runtime.Manager, autoFix bool) []models.DoctorCheckItem {
 	}
 
 	// 5. Firewall Guidance / Auto-fix
+	fwReady := sysinfo.HasWindowsFirewallRules()
 	fwFixed := false
-	if autoFix {
+	if !fwReady && autoFix {
 		fwFixed = sysinfo.TryConfigureWindowsFirewall(&s)
+		fwReady = fwFixed || sysinfo.HasWindowsFirewallRules()
 	}
-	report = append(report, models.DoctorCheckItem{
-		ID:        "firewall",
-		Title:     "OS Firewall Readiness",
-		Status:    "PASS",
-		Detail:    mapBool(fwFixed, "Windows Firewall rules applied for LlamaMesh ports.", "Ensure incoming LAN traffic is allowed on ports 50050-50052 and 8080."),
-		FixHint:   sysinfo.FirewallRemediationCommand(&s),
-		AutoFixed: fwFixed,
-	})
+	if fwReady {
+		report = append(report, models.DoctorCheckItem{
+			ID:        "firewall",
+			Title:     "OS Firewall Readiness",
+			Status:    "PASS",
+			Detail:    mapBool(fwFixed, "Windows Firewall rules applied for LlamaMesh ports.", "Inbound LAN/Tailscale rules ready for ports 50050-50052 and Coordinator."),
+			AutoFixed: fwFixed,
+		})
+	} else {
+		report = append(report, models.DoctorCheckItem{
+			ID:      "firewall",
+			Title:   "OS Firewall Readiness",
+			Status:  "WARN",
+			Detail:  "Windows Defender Firewall inbound rules for LlamaMesh (ports 50050-50052) are not active yet -- other machines may not discover this node.",
+			FixHint: "Run 'llamamesh doctor --fix' (accept the UAC Administrator prompt) or run in Admin PowerShell: " + sysinfo.FirewallRemediationCommand(&s),
+		})
+	}
 
-	// 6. Local GGUF Models
-	modelsList := gguf.ScanDirectory(modelsDir, false)
+	// 6. Local GGUF Models (including zero-copy linked external directories)
+	allDirs := runtime.AllModelDirs(&s)
+	modelsList := gguf.ScanDirectories(allDirs, false)
 	if len(modelsList) == 0 {
 		report = append(report, models.DoctorCheckItem{
 			ID:      "models",
 			Title:   "Local GGUF Models Catalog",
 			Status:  "WARN",
-			Detail:  fmt.Sprintf("0 .gguf models in %s (fine if this machine is only a Worker)", modelsDir),
-			FixHint: fmt.Sprintf("Place any .gguf model in %s on your Coordinator machine.", modelsDir),
+			Detail:  fmt.Sprintf("0 .gguf models across %d scanned folder(s) (fine if this machine is only a Worker)", len(allDirs)),
+			FixHint: fmt.Sprintf("Use MODELS HUB to search/pull from Hugging Face, run 'llamamesh import-dirs', or drop a .gguf in %s.", modelsDir),
 		})
 	} else {
+		chatCount := 0
+		for _, m := range modelsList {
+			if !m.IsNonChat {
+				chatCount++
+			}
+		}
 		report = append(report, models.DoctorCheckItem{
 			ID:     "models",
 			Title:  "Local GGUF Models Catalog",
 			Status: "PASS",
-			Detail: fmt.Sprintf("%d valid GGUF model(s) ready in %s", len(modelsList), modelsDir),
+			Detail: fmt.Sprintf("%d GGUF file(s) ready (%d chat LLM, %d non-chat/embedding) across %d folder(s)", len(modelsList), chatCount, len(modelsList)-chatCount, len(allDirs)),
 		})
 	}
 
