@@ -297,6 +297,9 @@ func (m *Manager) StartWorker(autoDownloadIfMissing bool) error {
 	safeMb := sysinfo.ComputeSafeRpcMemoryMb(availMb, &s)
 
 	args := []string{"-H", "0.0.0.0", "-p", strconv.Itoa(s.RpcPort)}
+	if bins.RpcSupportsThreads && s.Inference.Threads > 0 {
+		args = append(args, "-t", strconv.Itoa(s.Inference.Threads))
+	}
 	if bins.RpcSupportsCache && s.WorkerEnableDiskCache {
 		args = append(args, "-c")
 	}

@@ -336,7 +336,7 @@ func BuildPlan(
 		args = append(args, "-ctv", inf.KvCacheTypeV)
 	}
 	if strings.EqualFold(inf.FlashAttention, "on") {
-		args = append(args, "-fa")
+		args = append(args, "-fa", "on")
 	}
 	if inf.Mlock {
 		args = append(args, "--mlock")

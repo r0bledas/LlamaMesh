@@ -19,14 +19,15 @@ import (
 )
 
 type ResolvedBinaries struct {
-	BinDir          string `json:"binDir"`
-	RpcServerPath   string `json:"rpcServerPath"`
-	LlamaServerPath string `json:"llamaServerPath"`
-	LlamaCliPath    string `json:"llamaCliPath"`
-	VersionTag      string `json:"versionTag"`
-	SupportsRpcFlag bool   `json:"supportsRpcFlag"`
-	RpcSupportsMem  bool   `json:"rpcSupportsMem"`
-	RpcSupportsCache bool  `json:"rpcSupportsCache"`
+	BinDir             string `json:"binDir"`
+	RpcServerPath      string `json:"rpcServerPath"`
+	LlamaServerPath    string `json:"llamaServerPath"`
+	LlamaCliPath       string `json:"llamaCliPath"`
+	VersionTag         string `json:"versionTag"`
+	SupportsRpcFlag    bool   `json:"supportsRpcFlag"`
+	RpcSupportsMem     bool   `json:"rpcSupportsMem"`
+	RpcSupportsCache   bool   `json:"rpcSupportsCache"`
+	RpcSupportsThreads bool   `json:"rpcSupportsThreads"`
 }
 
 type GithubReleaseAsset struct {
@@ -76,6 +77,7 @@ func Inspect(binDir string) ResolvedBinaries {
 		rHelp := sysinfo.RunQuickCmd(2500*time.Millisecond, res.RpcServerPath, "--help")
 		res.RpcSupportsMem = strings.Contains(rHelp, "--mem") || strings.Contains(rHelp, "-m,") || strings.Contains(rHelp, " -m ")
 		res.RpcSupportsCache = strings.Contains(rHelp, "--cache") || strings.Contains(rHelp, "-c,") || strings.Contains(rHelp, " -c ")
+		res.RpcSupportsThreads = strings.Contains(rHelp, "--threads") || strings.Contains(rHelp, "-t,")
 		if res.VersionTag == "not installed" {
 			res.VersionTag = "rpc-server ready"
 		}
@@ -84,8 +86,12 @@ func Inspect(binDir string) ResolvedBinaries {
 }
 
 func FetchLatestRelease() (*GithubReleaseInfo, *GithubReleaseAsset, error) {
+	return FetchLatestReleaseWithBackend("")
+}
+
+func FetchLatestReleaseWithBackend(preferBackend string) (*GithubReleaseInfo, *GithubReleaseAsset, error) {
 	client := &http.Client{Timeout: 20 * time.Second}
-	req, err := http.NewRequest("GET", "https://api.github.com/repos/ggml-org/llama.cpp/releases/latest", nil)
+	req, err := http.NewRequest("GET", "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=10", nil)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -101,19 +107,49 @@ func FetchLatestRelease() (*GithubReleaseInfo, *GithubReleaseAsset, error) {
 	if resp.StatusCode != 200 {
 		return nil, nil, fmt.Errorf("GitHub API returned HTTP %d", resp.StatusCode)
 	}
-	var rel GithubReleaseInfo
-	if err := json.NewDecoder(resp.Body).Decode(&rel); err != nil {
+	var rels []GithubReleaseInfo
+	if err := json.NewDecoder(resp.Body).Decode(&rels); err != nil {
 		return nil, nil, err
 	}
 
-	best := SelectBestAsset(rel.Assets, runtime.GOOS, runtime.GOARCH, "")
-	if best == nil {
-		return &rel, nil, fmt.Errorf("no prebuilt llama.cpp archive matched %s/%s in release %s", runtime.GOOS, runtime.GOARCH, rel.TagName)
+	hasVk := HasLocalVulkanRuntime()
+	for i := range rels {
+		if len(rels[i].Assets) == 0 {
+			continue
+		}
+		if best := SelectBestAssetWithCaps(rels[i].Assets, runtime.GOOS, runtime.GOARCH, preferBackend, hasVk); best != nil {
+			return &rels[i], best, nil
+		}
 	}
-	return &rel, best, nil
+	return nil, nil, fmt.Errorf("no prebuilt llama.cpp archive matched %s/%s in recent releases", runtime.GOOS, runtime.GOARCH)
+}
+
+func HasLocalVulkanRuntime() bool {
+	switch runtime.GOOS {
+	case "windows":
+		sysRoot := os.Getenv("SystemRoot")
+		if sysRoot == "" {
+			sysRoot = `C:\Windows`
+		}
+		_, err := os.Stat(filepath.Join(sysRoot, "System32", "vulkan-1.dll"))
+		return err == nil
+	case "linux":
+		for _, p := range []string{"/usr/lib/x86_64-linux-gnu/libvulkan.so.1", "/usr/lib/aarch64-linux-gnu/libvulkan.so.1", "/usr/lib64/libvulkan.so.1", "/usr/lib/libvulkan.so.1"} {
+			if _, err := os.Stat(p); err == nil {
+				return true
+			}
+		}
+		return false
+	default:
+		return true
+	}
 }
 
 func SelectBestAsset(assets []GithubReleaseAsset, goos, goarch, preferBackend string) *GithubReleaseAsset {
+	return SelectBestAssetWithCaps(assets, goos, goarch, preferBackend, true)
+}
+
+func SelectBestAssetWithCaps(assets []GithubReleaseAsset, goos, goarch, preferBackend string, hasVulkan bool) *GithubReleaseAsset {
 	var best *GithubReleaseAsset
 	bestScore := -1
 
@@ -123,11 +159,15 @@ func SelectBestAsset(assets []GithubReleaseAsset, goos, goarch, preferBackend st
 		if !(strings.HasSuffix(name, ".zip") || strings.HasSuffix(name, ".tar.gz") || strings.HasSuffix(name, ".tgz")) {
 			continue
 		}
-		if strings.Contains(name, "cudart") || strings.Contains(name, "sha256") || strings.Contains(name, "xcframework") {
+		if strings.Contains(name, "cudart") || strings.Contains(name, "sha256") || strings.Contains(name, "xcframework") ||
+			strings.HasSuffix(name, "-ui.tar.gz") || strings.Contains(name, "android") || strings.Contains(name, "s390x") ||
+			strings.Contains(name, "zdnn") || strings.Contains(name, "snapdragon") || strings.Contains(name, "opencl") {
+			continue
+		}
+		if preferBackend == "" && (strings.Contains(name, "openvino") || strings.Contains(name, "rocm") || strings.Contains(name, "sycl")) {
 			continue
 		}
 
-		// OS match
 		switch goos {
 		case "windows":
 			if !strings.Contains(name, "win") {
@@ -143,7 +183,6 @@ func SelectBestAsset(assets []GithubReleaseAsset, goos, goarch, preferBackend st
 			}
 		}
 
-		// Architecture match
 		switch goarch {
 		case "amd64":
 			if strings.Contains(name, "arm64") || strings.Contains(name, "aarch64") {
@@ -160,16 +199,20 @@ func SelectBestAsset(assets []GithubReleaseAsset, goos, goarch, preferBackend st
 
 		score := 10
 		if preferBackend != "" && strings.Contains(name, strings.ToLower(preferBackend)) {
-			score += 50
+			score += 60
 		} else {
 			if strings.Contains(name, "vulkan") {
-				score += 30 // Vendor-neutral GPU + CPU + RPC support out of the box
+				if hasVulkan {
+					score += 35
+				} else {
+					score += 5 // Deprioritize Vulkan when host lacks vulkan-1.dll / libvulkan.so.1
+				}
 			} else if goos == "darwin" {
-				score += 30 // Metal unified build
-			} else if strings.Contains(name, "cpu") || strings.Contains(name, "avx2") || goos == "linux" {
-				score += 20
+				score += 35
+			} else if strings.Contains(name, "cpu") || strings.Contains(name, "avx2") || (!strings.Contains(name, "cuda") && goos == "linux") {
+				score += 25
 			} else if strings.Contains(name, "cuda") {
-				score += 5 // Avoid huge CUDA toolkit requirement unless requested
+				score += 4
 			}
 		}
 
@@ -266,18 +309,6 @@ func DownloadAndInstall(binDir string, preferBackend string, onProgress func(sta
 		onProgress("Complete", 100)
 	}
 	return &resolved, nil
-}
-
-func FetchLatestReleaseWithBackend(preferBackend string) (*GithubReleaseInfo, *GithubReleaseAsset, error) {
-	rel, _, err := FetchLatestRelease()
-	if err != nil && rel == nil {
-		return nil, nil, err
-	}
-	best := SelectBestAsset(rel.Assets, runtime.GOOS, runtime.GOARCH, preferBackend)
-	if best == nil {
-		return rel, nil, fmt.Errorf("no matching asset found for %s/%s", runtime.GOOS, runtime.GOARCH)
-	}
-	return rel, best, nil
 }
 
 func ImportArchive(archivePath, destDir string) error {
