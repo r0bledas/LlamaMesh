@@ -48,5 +48,16 @@ They should use compatible `ggml-rpc` protocol versions. Using LlamaMesh's built
 
 ## 10. Can I connect Cursor, Continue.dev, Open WebUI, AnythingLLM, or Python OpenAI SDK?
 Yes. Once the Coordinator is serving, point any OpenAI-compatible app to:
-- **Base URL**: `http://<coordinator-ip>:8080/v1` (or `http://127.0.0.1:8080/v1` locally)
+- **Base URL**: `http://<coordinator-ip>:8080/v1` (or whichever free port LlamaMesh auto-selected if `:8080` was occupied)
 - **API Key**: `llamamesh-local` (any non-empty string)
+
+## 11. I started `llamamesh join` over SSH on Windows and it stopped when I closed my SSH terminal!
+Windows OpenSSH runs SSH commands inside a Job Object with `KILL_ON_JOB_CLOSE`. Use the built-in detached daemon flag so the worker survives closing your SSH session:
+```sh
+llamamesh join --daemon
+# To stop it later:
+llamamesh stop
+```
+
+## 12. Why did my folder with LM Studio models have embedding files (`bge-small`, `nomic-embed`), and how does LlamaMesh handle them?
+LlamaMesh inspects binary GGUF `general.architecture` headers in place. Non-chat architectures (`bert`, `nomic-bert`, `jina-bert`, `clip`, `whisper`, `flux`, `qwen_image*`) are tagged `non-chat` and automatically sorted below chat LLMs so `llamamesh up` never accidentally picks an embedding model as your default chat assistant.

@@ -3,6 +3,34 @@
 All notable changes to **LlamaMesh** are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [1.0.2] - 2026-12-14
+
+### Added
+- **Cross-OS Binary Preloader & Zero-Internet LAN Sharing Protocol (`llamamesh preload-binaries` & `/depot`)**: One click or command pre-caches Windows, macOS, and Linux executables (both `LlamaMesh` and official `llama.cpp` CPU/Vulkan/Metal archives) into `depot/` and serves a zero-internet LAN Onboarding Portal (`http://<host-ip>:50050/depot`), 1-line LAN peer installers (`/depot/install.ps1`, `/depot/install.sh`), and automatic LAN peer worker provisioning (`--from-peer`).
+- **Unrestricted Power-User Overrides (Zero Locked Controls)**: Replaced locked parameter dropdowns with free inputs + `<datalist>` presets and removed hard clamps when users specify custom memory/ratios. Added `--no-mem-cap` / `unrestrictedMemory` (passes no `-m` limit to `ggml-rpc-server`), verbatim `--mem <MB>` honoring, `--ratio <any>`, `--device <Vulkan0/CUDA0>`, `--ts <custom tensor split>`, arbitrary context sizes (`0` = native max or any integer), any KV cache quantization type (`f16`, `bf16`, `q8_0`, `q5_1`, `q4_0`, `iq4_nl`, etc.), and verbatim raw CLI flag passthrough (`--extra` / `extraServerArgs` / `extraWorkerArgs`).
+- **Live Hugging Face GGUF Hub Search & Quantization Picker**: Search live Hugging Face GGUF repositories from Web Studio (**MODELS HUB**) or CLI (`llamamesh search <query>`), inspect every `.gguf` quantization with exact file sizes and live `[FITS POOL]` cluster RAM badges (`llamamesh files <owner/repo>`), and pull via `owner/repo[:Q4_K_M]` shorthand (`llamamesh pull bartowski/Llama-3.2-3B-Instruct-GGUF:Q4_K_M`).
+- **Detached Headless Daemon Mode (`--daemon` & `llamamesh stop`)**: `llamamesh join --daemon` and `llamamesh up --daemon` run detached in the background (using WMI `Win32_Process.Create` on Windows so headless workers survive Windows OpenSSH `KILL_ON_JOB_CLOSE` disconnects).
+- **Direct CLI Routing & Port Overrides**: Added `--mesh` (`always-mesh`), `--local` (`local-only`), `--mode <policy>`, and `--port <N>` flags directly to `llamamesh up` and `llamamesh plan`.
+- **Per-Node Tensor Split Breakdown in Web Studio**: Visual slice breakdown on the Cluster Dashboard showing exact MB and percentage allocated to each Worker and Coordinator.
+- **Two-Machine Beginner Field Test Report**: Full transparent dogfooding log published in `docs/BEGINNER_FIELD_TEST.md`.
+
+### Fixed
+- **Embedding & Diffusion GGUF Auto-Selection (`gguf`)**: Non-chat GGUFs (`bert`, `nomic-bert`, `jina-bert`, `clip`, `whisper`, `flux`, `qwen_image*`, `bge-`, `embed`, `rerank`) are now flagged `non-chat` and sorted below chat LLMs so `llamamesh up` never auto-picks an embedding model over a chat LLM.
+- **LAN-Over-Tailscale Endpoint Priority (`discovery`)**: When a worker is reachable via both direct Gigabit LAN (`192.168.x.x`, `<0.5 ms`) and Tailscale (`100.x.y.z`, `~3 ms` WireGuard), `Upsert` now preserves the faster physical LAN IP for `--rpc` tensor streaming while keeping Tailscale as off-LAN fallback.
+- **Real Windows Firewall Verification & UAC Elevation (`sysinfo`, `doctor`)**: `llamamesh doctor` now verifies actual `netsh advfirewall` rules instead of assuming pass, warns during `llamamesh join` if inbound ports are blocked, and triggers a Windows UAC `RunAs` prompt during `llamamesh doctor --fix` from non-admin shells.
+- **Windows `0.0.0.0:8080` Port Collision Detection & Auto-Shift (`sysinfo`, `runtime`)**: `IsTcpPortFree` now probes active listeners before testing `0.0.0.0` and `127.0.0.1` binds on Windows, and `StartCoordinator` automatically shifts to the next free port (`8081+`) if `8080` is occupied.
+- **Zero-Copy `ExtraModelDirectories` in `doctor` and `plan`**: Both commands now scan all linked external folders (`LM Studio`, `Downloads`, `F:\llms`) alongside `models/`.
+- **Cross-Terminal `llamamesh bench` (`runtime`)**: Probes the live Coordinator HTTP `/health` endpoint so `llamamesh bench` works from any second terminal window.
+- **Windows PowerShell 5.1 Console Encoding**: Replaced UTF-8 em-dashes in CLI output with clean ASCII `--` separators to prevent CP1252 mojibake (`â€”`).
+
+## [1.0.1] - 2026-12-14
+
+### Fixed
+- **`llama.cpp` Release Resolution (`binaries`)**: Scans `/releases?per_page=10` instead of `/releases/latest` to skip metadata-only tags (such as `v1.1.1`) and find real `bXXXX` binary archives.
+- **Automatic Host Vulkan Runtime Verification (`binaries`)**: Checks for `vulkan-1.dll` (Windows) and `libvulkan.so.1` (Linux) before downloading Vulkan archives, falling back cleanly to `cpu-x64` on systems without Vulkan drivers.
+- **Modern `ggml-rpc-server` Support (`binaries`, `runtime`)**: Detects `ggml-rpc-server(.exe)` alongside `rpc-server(.exe)`, parses stderr/stdout `--help` flags, and configures optimal worker CPU thread counts (`-t`).
+- **Windows One-Liner Installer (`packaging/install.ps1`)**: Refreshes `$env:Path` immediately in the active PowerShell session and disables PowerShell 5.1's slow download progress bar.
+
 ## [1.0.0] - 2026-12-14
 
 ### Added

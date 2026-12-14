@@ -14,8 +14,8 @@ Large AI models (such as 14B, 32B, or 70B GGUF models) often require more memory
 
 No Python, no Docker, no Node.js, and no runtime installation required. Grab the single binary for each machine from [GitHub Releases](https://github.com/r0bledas/LlamaMesh/releases/latest):
 
-- **Windows (x64)**: `LlamaMesh-Portable-v1.0.0-win-x64.zip` (includes both `LlamaMesh-Desktop.exe` Native WinForms GUI and `llamamesh.exe` CLI/Web Studio)
-- **macOS (Apple Silicon M1/M2/M3/M4)**: `LlamaMesh-v1.0.0-macos-arm64-app.zip` or `llamamesh-macos-arm64`
+- **Windows (x64)**: `LlamaMesh-Portable-v1.0.2-win-x64.zip` (includes both `LlamaMesh-Desktop.exe` Native WinForms GUI and `llamamesh.exe` CLI/Web Studio)
+- **macOS (Apple Silicon M1/M2/M3/M4)**: `LlamaMesh-v1.0.2-macos-arm64-app.zip` or `llamamesh-macos-arm64`
 - **macOS (Intel)**: `llamamesh-macos-amd64`
 - **Linux (x64 / ARM64 Raspberry Pi)**: `llamamesh-linux-amd64` / `llamamesh-linux-arm64`
 
@@ -51,7 +51,11 @@ On your main computer:
 2. If you see the **INSTALL LLAMA.CPP** banner at the top, click **AUTO-INSTALL LLAMA.CPP (1-CLICK)**.
 3. Need a model?
    - Already have `.gguf` files in **LM Studio** or **Downloads**? Go to **MODELS HUB** -> click **AUTO-LINK EXISTING FOLDERS** (zero file copying!).
-   - Brand new? Go to **MODELS HUB** and click **DOWNLOAD PRESET** on `Qwen 2.5 1.5B` (fast test) or `Qwen 2.5 14B` (2-laptop cluster), or drop any `.gguf` file into the `models/` folder.
+   - Search live **Hugging Face GGUF Hub** right inside **MODELS HUB** (or `llamamesh search <query>`), click **BROWSE QUANTS** to see exact `[FITS POOL]` badges for your cluster's combined RAM, and click **PULL**!
+   - Or click **DOWNLOAD PRESET** on `Qwen 2.5 1.5B` (fast test) or `Qwen 2.5 14B` (2-laptop cluster), or drop any `.gguf` file into `models/`.
+4. Setting up an **offline / air-gapped Ethernet switch** with Windows, macOS, and Linux machines?
+   - Click **PRELOAD ALL OS BINARIES** on **MODELS HUB** (or run `llamamesh preload-binaries`) while online once.
+   - Then any offline machine on your LAN can install both `llamamesh` and `llama.cpp` directly from your host at Gigabit LAN speed via `http://<your-ip>:50050/depot`!
 4. Check the **CLUSTER MEMORY FIT** bar on the `CLUSTER` tab — it confirms `READY` and shows your discovered Workers.
 5. Click **START CLUSTER & SERVE**, then switch to the **CHAT** tab and say hello!
 
