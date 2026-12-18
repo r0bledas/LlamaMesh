@@ -3,6 +3,12 @@
 All notable changes to **LlamaMesh** are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [1.0.5] - 2026-12-17
+
+### Changed
+- **Preload ALL `llama.cpp` Engine Backends & CUDA Runtimes (`preload-binaries` / `/api/preload-depot`)**: `PreloadAllPlatforms` now caches every official `llama-*-bin-*` and `cudart-llama-*` archive from the latest `ggml-org/llama.cpp` release — covering CPU, Vulkan, Metal, CUDA, ROCm/HIP, SYCL, OpenVINO, OpenCL, Snapdragon, and Android across Windows, macOS, and Linux (while skipping `-ui.tar.gz`, `xcframework`, and checksum files).
+- **Explicit Backend Selection (`binaries`)**: `SelectBestAssetWithCaps` now allows `opencl` and `snapdragon` when explicitly requested via `preferBackend`.
+
 ## [1.0.4] - 2026-12-17
 
 ### Fixed

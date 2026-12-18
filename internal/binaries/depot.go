@@ -160,23 +160,15 @@ func PreloadAllPlatforms(depotDir string, includeMeshBins bool, includeLlamaCpp 
 			return nil, fmt.Errorf("no official llama.cpp release with cross-platform binary assets found")
 		}
 
-		matrix := []depotTargetSpec{
-			{goos: "windows", goarch: "amd64", backend: "cpu", hasVk: false},
-			{goos: "windows", goarch: "amd64", backend: "vulkan", hasVk: true},
-			{goos: "windows", goarch: "arm64", backend: "", hasVk: false},
-			{goos: "darwin", goarch: "arm64", backend: "", hasVk: true},
-			{goos: "darwin", goarch: "amd64", backend: "", hasVk: true},
-			{goos: "linux", goarch: "amd64", backend: "", hasVk: false},
-			{goos: "linux", goarch: "amd64", backend: "vulkan", hasVk: true},
-			{goos: "linux", goarch: "arm64", backend: "", hasVk: false},
-		}
-		for _, spec := range matrix {
-			if asset := SelectBestAssetWithCaps(chosenRel.Assets, spec.goos, spec.goarch, spec.backend, spec.hasVk); asset != nil {
-				dst := filepath.Join(llamaDir, asset.Name)
-				if !seenDest[dst] {
-					seenDest[dst] = true
-					jobs = append(jobs, dlJob{url: asset.BrowserDownloadURL, dest: dst, name: asset.Name, size: asset.Size})
-				}
+		for i := range chosenRel.Assets {
+			asset := &chosenRel.Assets[i]
+			if !IsPreloadableLlamaCppAsset(asset.Name) {
+				continue
+			}
+			dst := filepath.Join(llamaDir, asset.Name)
+			if !seenDest[dst] {
+				seenDest[dst] = true
+				jobs = append(jobs, dlJob{url: asset.BrowserDownloadURL, dest: dst, name: asset.Name, size: asset.Size})
 			}
 		}
 	}
@@ -399,6 +391,19 @@ echo "Ready! Run: $DEST/llamamesh join"
 </body></html>`, host, host, st.TotalFiles, st.TotalSizeMb, rows.String())
 		_, _ = w.Write([]byte(html))
 	})
+}
+
+// IsPreloadableLlamaCppAsset returns true for every official llama.cpp binary and CUDA runtime archive
+// (Windows/macOS/Linux/Android across CPU, Vulkan, Metal, CUDA, ROCm/HIP, SYCL, OpenVINO, OpenCL, etc.).
+func IsPreloadableLlamaCppAsset(name string) bool {
+	low := strings.ToLower(name)
+	if !(strings.HasSuffix(low, ".zip") || strings.HasSuffix(low, ".tar.gz") || strings.HasSuffix(low, ".tgz")) {
+		return false
+	}
+	if strings.Contains(low, "sha256") || strings.Contains(low, "xcframework") || strings.HasSuffix(low, "-ui.tar.gz") {
+		return false
+	}
+	return strings.HasPrefix(low, "llama-") || strings.HasPrefix(low, "cudart-llama-")
 }
 
 func normalizeOsLabel(goos string) string {

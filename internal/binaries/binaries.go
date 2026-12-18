@@ -161,10 +161,11 @@ func SelectBestAssetWithCaps(assets []GithubReleaseAsset, goos, goarch, preferBa
 		}
 		if strings.Contains(name, "cudart") || strings.Contains(name, "sha256") || strings.Contains(name, "xcframework") ||
 			strings.HasSuffix(name, "-ui.tar.gz") || strings.Contains(name, "android") || strings.Contains(name, "s390x") ||
-			strings.Contains(name, "zdnn") || strings.Contains(name, "snapdragon") || strings.Contains(name, "opencl") {
+			strings.Contains(name, "zdnn") {
 			continue
 		}
-		if preferBackend == "" && (strings.Contains(name, "openvino") || strings.Contains(name, "rocm") || strings.Contains(name, "sycl")) {
+		if preferBackend == "" && (strings.Contains(name, "openvino") || strings.Contains(name, "rocm") ||
+			strings.Contains(name, "sycl") || strings.Contains(name, "snapdragon") || strings.Contains(name, "opencl")) {
 			continue
 		}
 
