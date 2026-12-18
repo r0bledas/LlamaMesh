@@ -3,6 +3,16 @@
 All notable changes to **LlamaMesh** are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [1.0.3] - 2026-12-17
+
+### Added
+- **Full Cross-Interface Feature Parity (Desktop, Web Studio, TUI Wizard & CLI)**:
+  - **Native Windows Desktop (`LlamaMesh-Desktop.exe`)**: Upgraded to a full 6-tab interface matching Web Studio (`CLUSTER`, `MODELS HUB`, `CHAT`, `SETTINGS`, `DOCTOR`, `LOGS`), adding `PRELOAD ALL OS BINARIES`, live transfer progress bar, LAN Binary Sharing Depot portal/one-liners, live Hugging Face GGUF search & quantization picker with Cluster RAM Fit status, zero-copy external folder linking, built-in Cluster Chat, unrestricted engine/memory settings, `BENCHMARK`, remote worker Start/Stop/Provision, and manual IP/LlamaNX worker pinning.
+  - **Interactive Terminal Wizard (`llamamesh`)**: Expanded to include `Preload All OS Binaries (Offline LAN Depot)`, `Hugging Face GGUF Hub` (search, pull, auto-link), `Cluster Memory Plan / Benchmark / Prompt`, and `Engine & Memory Settings`, plus live LAN Depot cache status in the wizard header.
+
+### Changed
+- **Prominent LAN Binary Sharing Depot & Preload Discovery in Web Studio**: Surfaced `PRELOAD ALL OS BINARIES` and the `LAN BINARY SHARING DEPOT` panel directly on the main **CLUSTER** tab (with quick-action buttons and dynamic `OPEN /DEPOT` link) as well as in **SETTINGS**, and updated the active transfer progress banner to display preload progress even when local `llama.cpp` binaries are already installed.
+
 ## [1.0.2] - 2026-12-14
 
 ### Added

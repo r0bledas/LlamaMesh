@@ -188,7 +188,7 @@
     <!-- Banner when llama.cpp binaries are missing -->
     <div id="missingBinBanner" class="panel hidden" style="border-color:#fff;">
       <div class="panel-head">
-        <span>STEP 1 // INSTALL LLAMA.CPP ENGINE BINARIES</span>
+        <span id="dlBannerTitle">STEP 1 // INSTALL LLAMA.CPP ENGINE BINARIES</span>
         <span class="badge badge-warn" id="dlBadge">REQUIRED</span>
       </div>
       <div class="panel-body">
@@ -264,8 +264,10 @@
       <div class="panel">
         <div class="panel-head">
           <span id="workersHeadTitle">DISCOVERED MESH WORKERS (0)</span>
-          <div style="display:flex;gap:6px;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button class="btn btn-sm" id="scanNowBtn" type="button">SCAN LAN + TAILSCALE</button>
+            <button class="btn btn-invert btn-sm" id="clusterPreloadDepotBtn" type="button">PRELOAD ALL OS BINARIES</button>
+            <button class="btn btn-sm" id="clusterDoctorFixBtn" type="button">DOCTOR &amp; FIX</button>
           </div>
         </div>
         <div class="panel-body">
@@ -280,6 +282,23 @@
             </label>
             <button class="btn btn-sm" id="addManualWorkerBtn" type="button">+ PIN WORKER</button>
           </div>
+        </div>
+      </div>
+
+      <!-- LAN Binary Sharing Depot (Offline Onboarding) -->
+      <div class="panel">
+        <div class="panel-head">
+          <span>LAN BINARY SHARING DEPOT // PRELOAD ALL CROSS-OS BINARIES FOR OFFLINE PEERS</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <a class="btn btn-sm" id="openDepotPortalLink" href="/depot" target="_blank" rel="noopener">OPEN /DEPOT</a>
+            <button class="btn btn-invert btn-sm" id="preloadDepotBtn" type="button">PRELOAD ALL OS BINARIES</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div style="color:var(--muted);">Pre-cache Windows, macOS, and Linux binaries (both LlamaMesh + official llama.cpp CPU/Vulkan/Metal engines) so helper machines on an offline Ethernet switch or air-gapped Wi-Fi can install &amp; join straight from this computer over LAN with zero internet.</div>
+          <div class="kv-row"><span>DEPOT CACHE STATUS</span><strong id="depotSummaryLabel">--</strong></div>
+          <div class="kv-row"><span>LAN ONBOARDING PORTAL</span><strong id="depotPortalUrlLabel">--</strong></div>
+          <div class="cmd-box" id="depotOneLinersBox">irm http://127.0.0.1:50050/depot/install.ps1 | iex</div>
         </div>
       </div>
 
@@ -321,19 +340,6 @@
           <div class="nodes-grid" id="hfResultsGrid">
             <div style="color:var(--muted);">Search any model family above or click TOP TRENDING GGUF to browse live Hugging Face GGUF repositories with automatic Cluster RAM Fit badges.</div>
           </div>
-        </div>
-      </div>
-
-      <div class="panel">
-        <div class="panel-head">
-          <span>LAN BINARY SHARING DEPOT // PRELOAD ALL CROSS-OS BINARIES FOR OFFLINE PEERS</span>
-          <button class="btn btn-invert btn-sm" id="preloadDepotBtn" type="button">PRELOAD ALL OS BINARIES</button>
-        </div>
-        <div class="panel-body">
-          <div style="color:var(--muted);">Pre-cache Windows, macOS, and Linux binaries (both LlamaMesh + official llama.cpp CPU/Vulkan/Metal engines) so helper machines on an offline Ethernet switch or air-gapped Wi-Fi can install &amp; join straight from this computer over LAN with zero internet.</div>
-          <div class="kv-row"><span>DEPOT CACHE STATUS</span><strong id="depotSummaryLabel">--</strong></div>
-          <div class="kv-row"><span>LAN ONBOARDING PORTAL</span><strong id="depotPortalUrlLabel">--</strong></div>
-          <div class="cmd-box" id="depotOneLinersBox">irm http://127.0.0.1:50050/depot/install.ps1 | iex</div>
         </div>
       </div>
 
@@ -458,6 +464,7 @@
           </div>
           <div style="border-top:1px solid #222;padding-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             <button class="btn" id="reinstallLlamaBtn" type="button">UPDATE / REINSTALL LLAMA.CPP</button>
+            <button class="btn btn-invert" id="settingsPreloadDepotBtn" type="button">PRELOAD ALL OS BINARIES (DEPOT)</button>
             <span id="currentLlamaVerLabel" style="color:var(--muted);font-size:11px;"></span>
           </div>
         </div>
@@ -558,13 +565,16 @@
       const needBins = !bins.rpcServerPath && !bins.llamaServerPath;
       const banner = document.getElementById('missingBinBanner');
       banner.classList.toggle('hidden', !needBins && !dl.active);
+      const dlTitle = document.getElementById('dlBannerTitle');
       if (dl.active) {
+        if (dlTitle) dlTitle.textContent = needBins ? 'STEP 1 // INSTALLING LLAMA.CPP ENGINE BINARIES' : 'ACTIVE TRANSFER // DOWNLOADING / PRELOADING BINARIES';
         document.getElementById('dlBadge').textContent = dl.progress + '%';
         document.getElementById('dlStatusText').textContent = dl.stage + ' (' + dl.progress + '%)';
         document.getElementById('dlBarWrap').classList.remove('hidden');
         document.getElementById('dlBarFill').style.width = dl.progress + '%';
         document.getElementById('autoInstallBtn').disabled = true;
       } else {
+        if (dlTitle) dlTitle.textContent = 'STEP 1 // INSTALL LLAMA.CPP ENGINE BINARIES';
         document.getElementById('dlBadge').textContent = 'REQUIRED';
         document.getElementById('autoInstallBtn').disabled = false;
         document.getElementById('dlBarWrap').classList.add('hidden');
@@ -684,6 +694,8 @@
       const depUrlEl = document.getElementById('depotPortalUrlLabel');
       const peerHost = `${loc.primaryIp}:${state.settings.agentPort}`;
       if (depUrlEl) depUrlEl.textContent = `http://${peerHost}/depot`;
+      const depLinkEl = document.getElementById('openDepotPortalLink');
+      if (depLinkEl) depLinkEl.href = `http://${peerHost}/depot`;
       const depCmdEl = document.getElementById('depotOneLinersBox');
       if (depCmdEl) depCmdEl.textContent = `Windows LAN Join : irm http://${peerHost}/depot/install.ps1 | iex\nmacOS/Linux Join : curl -fsSL http://${peerHost}/depot/install.sh | sh`;
 
@@ -812,14 +824,25 @@
     document.getElementById('hfSearchInp').addEventListener('keydown', (e) => { if (e.key === 'Enter') runHfSearch(e.target.value); });
     document.getElementById('hfTrendingBtn').addEventListener('click', () => runHfSearch(''));
     document.getElementById('hfCloseFilesBtn').addEventListener('click', () => document.getElementById('hfFilesPanel').classList.add('hidden'));
-    document.getElementById('preloadDepotBtn').addEventListener('click', async () => {
+    async function triggerPreloadDepot() {
       try {
         await api('/api/preload-depot', 'POST', {});
         switchTab('dashboard');
         toast('PRELOADING ALL CROSS-OS BINARIES INTO LAN DEPOT...');
         pollStatus();
       } catch (e) { toast(e.message); }
+    }
+    ['preloadDepotBtn', 'clusterPreloadDepotBtn', 'settingsPreloadDepotBtn'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('click', triggerPreloadDepot);
     });
+    const clusterDocBtn = document.getElementById('clusterDoctorFixBtn');
+    if (clusterDocBtn) {
+      clusterDocBtn.addEventListener('click', () => {
+        switchTab('doctor');
+        runDoctor(true);
+      });
+    }
 
     document.getElementById('linkExternalBtn').addEventListener('click', async () => {
       try {

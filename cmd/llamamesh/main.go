@@ -570,6 +570,7 @@ func runWizard(mgr *runtime.Manager) {
 	for {
 		s := mgr.GetSettings()
 		bins := binaries.Inspect(s.ResolveLlamaBinDir())
+		depot := binaries.InspectDepot(s.ResolveDepotDir())
 		prim, ts, _ := sysinfo.GetLocalIPv4s()
 		_, avail := sysinfo.GetMemoryMb()
 
@@ -577,16 +578,20 @@ func runWizard(mgr *runtime.Manager) {
 		fmt.Printf(" LLAMAMESH v%s // ZERO-CONFIG LLAMA.CPP RPC CLUSTER WIZARD\n", models.Version)
 		fmt.Println("================================================================")
 		fmt.Printf(" Node: %s | LAN: %s | Tailscale: %s | Free RAM: %d MB\n", s.NodeName, prim, emptyDash(ts), avail)
-		fmt.Printf(" llama.cpp Engine: %s\n", bins.VersionTag)
+		fmt.Printf(" llama.cpp: %s | LAN Depot: %d file(s) (%.1f MB) | Routing: %s\n", bins.VersionTag, depot.TotalFiles, depot.TotalSizeMb, s.RoutingMode)
 		fmt.Println("----------------------------------------------------------------")
 		fmt.Println(" [1] Open Visual Web Studio GUI (Recommended for Beginners)")
 		fmt.Println(" [2] Join Mesh as Worker (Share this computer's RAM in 1 click)")
 		fmt.Println(" [3] Start Coordinator & Host Model (Auto-discover all workers)")
 		fmt.Println(" [4] Scan LAN & Tailscale for Active Workers")
 		fmt.Println(" [5] Auto-Install or Update Official llama.cpp Binaries")
-		fmt.Println(" [6] Run Cluster Doctor & Auto-Fix Firewall / Setup")
+		fmt.Println(" [6] Preload All OS Binaries (Offline LAN Binary Sharing Depot)")
+		fmt.Println(" [7] Hugging Face GGUF Hub (Search, Pull, or Auto-Link Folders)")
+		fmt.Println(" [8] Cluster Memory Plan & Benchmark / Prompt Test")
+		fmt.Println(" [9] Engine & Memory Settings (Routing, RAM Cap, Ctx, KV Cache)")
+		fmt.Println(" [10] Run Cluster Doctor & Auto-Fix Firewall / Setup")
 		fmt.Println(" [0] Exit")
-		fmt.Print("\nSelect option [0-6]: ")
+		fmt.Print("\nSelect option [0-10]: ")
 
 		line, err := reader.ReadString('\n')
 		if err != nil {
@@ -621,6 +626,120 @@ func runWizard(mgr *runtime.Manager) {
 				fmt.Printf("llama.cpp installed successfully.\n\n")
 			}
 		case "6":
+			st, err := binaries.PreloadAllPlatforms(s.ResolveDepotDir(), true, true, func(stage string, pct int) {
+				fmt.Printf("\r%-72s [%3d%%]", stage, pct)
+			})
+			fmt.Println()
+			if err != nil {
+				fmt.Printf("Preload failed: %v\n\n", err)
+			} else {
+				fmt.Printf("LAN BINARY SHARING DEPOT READY (%d files // %.1f MB)\n", st.TotalFiles, st.TotalSizeMb)
+				fmt.Printf("  Portal URL       : http://%s:%d/depot\n", prim, s.AgentPort)
+				fmt.Printf("  Windows LAN Join : irm http://%s:%d/depot/install.ps1 | iex\n", prim, s.AgentPort)
+				fmt.Printf("  macOS/Linux Join : curl -fsSL http://%s:%d/depot/install.sh | sh\n\n", prim, s.AgentPort)
+			}
+		case "7":
+			fmt.Println("\nModels Hub: [a] Search HF GGUF  [b] Pull owner/repo[:quant] or URL  [c] Auto-Link LM Studio/Downloads")
+			fmt.Print("Choose [a/b/c]: ")
+			sub, _ := reader.ReadString('\n')
+			switch strings.ToLower(strings.TrimSpace(sub)) {
+			case "a":
+				fmt.Print("Search query (blank = trending): ")
+				q, _ := reader.ReadString('\n')
+				res, err := hub.SearchHuggingFaceGguf(strings.TrimSpace(q), 10)
+				if err != nil {
+					fmt.Printf("Search error: %v\n\n", err)
+				} else {
+					for i, r := range res {
+						fmt.Printf(" [%2d] %-45s (%d downloads)\n", i+1, r.ID, r.Downloads)
+					}
+					fmt.Printf("Tip: Run 'llamamesh files <owner/repo>' or pull via option [7]->[b].\n\n")
+				}
+			case "b":
+				fmt.Print("Target (preset ID, owner/repo[:Q4_K_M], or .gguf URL): ")
+				tgt, _ := reader.ReadString('\n')
+				tgt = strings.TrimSpace(tgt)
+				if tgt != "" {
+					dest, err := hub.DownloadGguf(tgt, s.ResolveModelsDir(), func(stage string, pct int) {
+						fmt.Printf("\r%-72s [%3d%%]", stage, pct)
+					})
+					fmt.Println()
+					if err != nil {
+						fmt.Printf("Pull error: %v\n\n", err)
+					} else {
+						fmt.Printf("Saved: %s\n\n", dest)
+					}
+				}
+			case "c":
+				added, err := mgr.AutoImportExternalModelDirs()
+				if err != nil {
+					fmt.Printf("Import error: %v\n\n", err)
+				} else {
+					fmt.Printf("Linked %d external GGUF folder(s).\n\n", len(added))
+				}
+			}
+		case "8":
+			fmt.Println("\nCluster Tools: [a] Memory Fit Plan  [b] Run Benchmark  [c] Send Prompt")
+			fmt.Print("Choose [a/b/c]: ")
+			sub, _ := reader.ReadString('\n')
+			switch strings.ToLower(strings.TrimSpace(sub)) {
+			case "a":
+				runPlan(mgr, nil)
+				fmt.Println()
+			case "b":
+				res, err := mgr.RunBenchmark()
+				if err != nil {
+					fmt.Printf("Benchmark error: %v\n\n", err)
+				} else {
+					printJson(res)
+					fmt.Println()
+				}
+			case "c":
+				fmt.Print("Prompt: ")
+				p, _ := reader.ReadString('\n')
+				p = strings.TrimSpace(p)
+				if p != "" {
+					runSinglePrompt(s, p)
+					fmt.Println()
+				}
+			}
+		case "9":
+			fmt.Printf("\nCurrent Settings: Routing=%s | ShareRatio=%.2f | MaxMemMB=%d | Unrestricted=%v | Ctx=%d | KV=%s/%s\n",
+				s.RoutingMode, s.WorkerShareRatio, s.WorkerMaxMemoryMb, s.UnrestrictedMemory, s.Inference.ContextSize, s.Inference.KvCacheTypeK, s.Inference.KvCacheTypeV)
+			fmt.Print("Routing mode [smart / always-mesh / local-only] (Enter to keep): ")
+			if v, _ := reader.ReadString('\n'); strings.TrimSpace(v) != "" {
+				s.RoutingMode = strings.TrimSpace(v)
+			}
+			fmt.Print("Worker RAM MB (0 = auto ratio, -1 = unrestricted, Enter to keep): ")
+			if v, _ := reader.ReadString('\n'); strings.TrimSpace(v) != "" {
+				if mb, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64); err == nil {
+					if mb < 0 {
+						s.UnrestrictedMemory = true
+						s.WorkerMaxMemoryMb = 0
+					} else {
+						s.UnrestrictedMemory = false
+						s.WorkerMaxMemoryMb = mb
+					}
+				}
+			}
+			fmt.Print("Context size (-c, e.g. 4096, 8192, 0=max, Enter to keep): ")
+			if v, _ := reader.ReadString('\n'); strings.TrimSpace(v) != "" {
+				if c, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && c >= 0 {
+					s.Inference.ContextSize = c
+				}
+			}
+			fmt.Print("KV cache type (f16, q8_0, q4_0, Enter to keep): ")
+			if v, _ := reader.ReadString('\n'); strings.TrimSpace(v) != "" {
+				kv := strings.TrimSpace(v)
+				s.Inference.KvCacheTypeK = kv
+				s.Inference.KvCacheTypeV = kv
+			}
+			if err := mgr.UpdateSettings(s); err != nil {
+				fmt.Printf("Save error: %v\n\n", err)
+			} else {
+				fmt.Printf("Settings saved.\n\n")
+			}
+		case "10":
 			items := doctor.Run(mgr, true)
 			fmt.Println()
 			for _, it := range items {

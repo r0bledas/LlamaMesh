@@ -96,10 +96,10 @@ Your cluster immediately serves both the built-in **Web Studio Chat** (`http://1
 
 | Platform | Release Artifact | Contents |
 | :--- | :--- | :--- |
-| **Windows x64 (Desktop + CLI)** | `LlamaMesh-Portable-v1.0.2-win-x64.zip` | `LlamaMesh-Desktop.exe` (Native WinForms) + `llamamesh.exe` |
+| **Windows x64 (Desktop + CLI)** | `LlamaMesh-Portable-v1.0.3-win-x64.zip` | `LlamaMesh-Desktop.exe` (Native WinForms) + `llamamesh.exe` |
 | **Windows x64 (Standalone)** | `llamamesh-windows-amd64.exe` | Single-file CLI + TUI Wizard + Web Studio GUI |
 | **Windows ARM64** | `llamamesh-windows-arm64.exe` | Single-file CLI + TUI Wizard + Web Studio GUI |
-| **macOS Apple Silicon (M1–M4)** | `LlamaMesh-v1.0.2-macos-arm64-app.zip` & `llamamesh-macos-arm64` | Double-clickable `LlamaMesh.app` bundle + CLI binary |
+| **macOS Apple Silicon (M1–M4)** | `LlamaMesh-v1.0.3-macos-arm64-app.zip` & `llamamesh-macos-arm64` | Double-clickable `LlamaMesh.app` bundle + CLI binary |
 | **macOS Intel (x64)** | `llamamesh-macos-amd64` | Single-file CLI + TUI Wizard + Web Studio GUI |
 | **Linux x64** | `llamamesh-linux-amd64` | Static zero-dependency binary (`CGO_ENABLED=0`) |
 | **Linux ARM64 (RPi 4/5, Jetson)** | `llamamesh-linux-arm64` | Static zero-dependency binary (`CGO_ENABLED=0`) |
