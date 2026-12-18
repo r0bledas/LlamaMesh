@@ -72,10 +72,35 @@ func StartServer(mgr *runtime.Manager, bindAll bool) (string, error) {
 	})
 
 	mux.HandleFunc("/api/preload-depot", func(w http.ResponseWriter, r *http.Request) {
-		if err := mgr.TriggerAsyncDepotPreload(); err != nil {
+		var req struct {
+			Target string `json:"target"` // "llamamesh", "llama.cpp", or "all"
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		incMesh, incLlama := true, true
+		switch req.Target {
+		case "llamamesh":
+			incMesh, incLlama = true, false
+		case "llama.cpp", "llama":
+			incMesh, incLlama = false, true
+		}
+		if err := mgr.TriggerAsyncDepotPreloadTarget(incMesh, incLlama); err != nil {
 			writeJson(w, 409, map[string]string{"error": err.Error()})
 			return
 		}
+		writeJson(w, 200, map[string]any{"ok": true})
+	})
+
+	mux.HandleFunc("/api/downloads/cancel", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			ID string `json:"id"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		n := mgr.CancelDownload(req.ID)
+		writeJson(w, 200, map[string]any{"ok": true, "cancelled": n})
+	})
+
+	mux.HandleFunc("/api/downloads/clear", func(w http.ResponseWriter, r *http.Request) {
+		mgr.ClearFinishedDownloads()
 		writeJson(w, 200, map[string]any{"ok": true})
 	})
 

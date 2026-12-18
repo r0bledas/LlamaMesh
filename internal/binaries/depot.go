@@ -1,6 +1,7 @@
 package binaries
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -11,8 +12,17 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 )
+
+type PreloadJob struct {
+	Category string `json:"category"` // "llamamesh" or "llama.cpp"
+	Name     string `json:"name"`
+	URL      string `json:"url"`
+	Dest     string `json:"dest"`
+	Size     int64  `json:"size"`
+}
 
 type DepotFile struct {
 	Category string  `json:"category"` // "llamamesh" or "llama.cpp"
@@ -80,66 +90,56 @@ type depotTargetSpec struct {
 	hasVk   bool
 }
 
-// PreloadAllPlatforms downloads and caches cross-OS LlamaMesh binaries + official llama.cpp archives
-// into depotDir so this node can onboard and provision Windows, macOS, and Linux peers offline over LAN.
-func PreloadAllPlatforms(depotDir string, includeMeshBins bool, includeLlamaCpp bool, onProgress func(stage string, pct int)) (*DepotStatus, error) {
+// ResolvePreloadJobs queries GitHub releases and returns individual download jobs for LlamaMesh and/or llama.cpp.
+func ResolvePreloadJobs(ctx context.Context, depotDir string, includeMeshBins bool, includeLlamaCpp bool) ([]PreloadJob, error) {
 	meshDir := filepath.Join(depotDir, "llamamesh")
 	llamaDir := filepath.Join(depotDir, "llama.cpp")
 	_ = os.MkdirAll(meshDir, 0755)
 	_ = os.MkdirAll(llamaDir, 0755)
 
-	// Always seed the currently running LlamaMesh executable into the depot immediately
-	if exe, err := os.Executable(); err == nil {
-		localName := fmt.Sprintf("llamamesh-%s-%s", normalizeOsLabel(runtime.GOOS), runtime.GOARCH)
-		if runtime.GOOS == "windows" {
-			localName += ".exe"
-		}
-		dst := filepath.Join(meshDir, localName)
-		if _, stErr := os.Stat(dst); stErr != nil {
-			_ = copyFileSimple(exe, dst)
+	// Always seed the currently running LlamaMesh executable into the depot when preloading LlamaMesh
+	if includeMeshBins {
+		if exe, err := os.Executable(); err == nil {
+			localName := fmt.Sprintf("llamamesh-%s-%s", normalizeOsLabel(runtime.GOOS), runtime.GOARCH)
+			if runtime.GOOS == "windows" {
+				localName += ".exe"
+			}
+			dst := filepath.Join(meshDir, localName)
+			if _, stErr := os.Stat(dst); stErr != nil {
+				_ = copyFileSimple(exe, dst)
+			}
 		}
 	}
 
-	type dlJob struct {
-		url  string
-		dest string
-		name string
-		size int64
-	}
-	var jobs []dlJob
+	var jobs []PreloadJob
 	seenDest := map[string]bool{}
-
-	client := &http.Client{Timeout: 20 * time.Second}
+	client := &http.Client{Timeout: 25 * time.Second}
 
 	if includeMeshBins {
-		if onProgress != nil {
-			onProgress("Querying r0bledas/LlamaMesh cross-OS release binaries...", 3)
-		}
-		req, _ := http.NewRequest("GET", "https://api.github.com/repos/r0bledas/LlamaMesh/releases/latest", nil)
+		req, _ := http.NewRequestWithContext(ctx, "GET", "https://api.github.com/repos/r0bledas/LlamaMesh/releases/latest", nil)
 		req.Header.Set("User-Agent", "LlamaMesh/1.0")
-		if resp, err := client.Do(req); err == nil {
-			var rel GithubReleaseInfo
-			if resp.StatusCode == 200 && json.NewDecoder(resp.Body).Decode(&rel) == nil {
-				for _, a := range rel.Assets {
-					low := strings.ToLower(a.Name)
-					if strings.HasPrefix(low, "llamamesh-") && (!strings.HasSuffix(low, ".zip") || strings.Contains(low, "macos-")) {
-						dst := filepath.Join(meshDir, a.Name)
-						if !seenDest[dst] {
-							seenDest[dst] = true
-							jobs = append(jobs, dlJob{url: a.BrowserDownloadURL, dest: dst, name: a.Name, size: a.Size})
-						}
+		resp, err := client.Do(req)
+		if err != nil {
+			return nil, fmt.Errorf("could not query LlamaMesh releases: %w", err)
+		}
+		var rel GithubReleaseInfo
+		if resp.StatusCode == 200 && json.NewDecoder(resp.Body).Decode(&rel) == nil {
+			for _, a := range rel.Assets {
+				low := strings.ToLower(a.Name)
+				if strings.HasPrefix(low, "llamamesh-") && (!strings.HasSuffix(low, ".zip") || strings.Contains(low, "macos-")) {
+					dst := filepath.Join(meshDir, a.Name)
+					if !seenDest[dst] {
+						seenDest[dst] = true
+						jobs = append(jobs, PreloadJob{Category: "llamamesh", URL: a.BrowserDownloadURL, Dest: dst, Name: a.Name, Size: a.Size})
 					}
 				}
 			}
-			_ = resp.Body.Close()
 		}
+		_ = resp.Body.Close()
 	}
 
 	if includeLlamaCpp {
-		if onProgress != nil {
-			onProgress("Querying ggml-org/llama.cpp cross-OS engine archives...", 6)
-		}
-		req, _ := http.NewRequest("GET", "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=10", nil)
+		req, _ := http.NewRequestWithContext(ctx, "GET", "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=10", nil)
 		req.Header.Set("User-Agent", "LlamaMesh/1.0")
 		resp, err := client.Do(req)
 		if err != nil {
@@ -168,30 +168,42 @@ func PreloadAllPlatforms(depotDir string, includeMeshBins bool, includeLlamaCpp 
 			dst := filepath.Join(llamaDir, asset.Name)
 			if !seenDest[dst] {
 				seenDest[dst] = true
-				jobs = append(jobs, dlJob{url: asset.BrowserDownloadURL, dest: dst, name: asset.Name, size: asset.Size})
+				jobs = append(jobs, PreloadJob{Category: "llama.cpp", URL: asset.BrowserDownloadURL, Dest: dst, Name: asset.Name, Size: asset.Size})
 			}
 		}
 	}
 
+	return jobs, nil
+}
+
+// PreloadAllPlatforms downloads and caches cross-OS LlamaMesh binaries + official llama.cpp archives
+// into depotDir so this node can onboard and provision Windows, macOS, and Linux peers offline over LAN.
+func PreloadAllPlatforms(depotDir string, includeMeshBins bool, includeLlamaCpp bool, onProgress func(stage string, pct int)) (*DepotStatus, error) {
+	if onProgress != nil {
+		onProgress("Querying release manifests...", 3)
+	}
+	jobs, err := ResolvePreloadJobs(context.Background(), depotDir, includeMeshBins, includeLlamaCpp)
+	if err != nil {
+		return nil, err
+	}
 	if len(jobs) == 0 {
 		res := InspectDepot(depotDir)
 		return &res, nil
 	}
 
-	dlClient := &http.Client{Timeout: 25 * time.Minute}
 	for idx, j := range jobs {
 		basePct := 8 + int((idx*90)/len(jobs))
-		if st, err := os.Stat(j.dest); err == nil && st.Size() > 1024*100 && (j.size <= 0 || st.Size() == j.size) {
+		if st, err := os.Stat(j.Dest); err == nil && st.Size() > 1024*100 && (j.Size <= 0 || st.Size() == j.Size) {
 			if onProgress != nil {
-				onProgress(fmt.Sprintf("Cached [%d/%d]: %s", idx+1, len(jobs), j.name), basePct)
+				onProgress(fmt.Sprintf("Cached [%d/%d]: %s", idx+1, len(jobs), j.Name), basePct)
 			}
 			continue
 		}
 		if onProgress != nil {
-			onProgress(fmt.Sprintf("Preloading [%d/%d]: %s...", idx+1, len(jobs), j.name), basePct)
+			onProgress(fmt.Sprintf("Preloading [%d/%d]: %s...", idx+1, len(jobs), j.Name), basePct)
 		}
-		if err := downloadFileAtomic(dlClient, j.url, j.dest); err != nil {
-			return nil, fmt.Errorf("failed preloading %s: %w", j.name, err)
+		if err := DownloadFileWithContext(context.Background(), j.URL, j.Dest, nil); err != nil {
+			return nil, fmt.Errorf("failed preloading %s: %w", j.Name, err)
 		}
 	}
 
@@ -243,7 +255,7 @@ func DownloadFromPeerDepot(peerBaseUrl string, binDir string, onProgress func(st
 	}
 	_ = os.MkdirAll(binDir, 0755)
 	archPath := filepath.Join(binDir, info.Name)
-	if err := downloadFileAtomic(client, dlUrl, archPath); err != nil {
+	if err := DownloadFileWithContext(context.Background(), dlUrl, archPath, nil); err != nil {
 		return nil, err
 	}
 	if onProgress != nil {
@@ -430,12 +442,18 @@ func copyFileSimple(src, dst string) error {
 	return out.Close()
 }
 
-func downloadFileAtomic(client *http.Client, urlStr string, dest string) error {
-	req, err := http.NewRequest("GET", urlStr, nil)
+// DownloadFileWithContext downloads urlStr to dest atomically with live byte progress,
+// context cancellation, and a 60-second idle/stall watchdog so hung connections never block forever.
+func DownloadFileWithContext(ctx context.Context, urlStr string, dest string, onProgress func(bytesDone, bytesTotal int64)) error {
+	dlCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	req, err := http.NewRequestWithContext(dlCtx, "GET", urlStr, nil)
 	if err != nil {
 		return err
 	}
 	req.Header.Set("User-Agent", "LlamaMesh/1.0")
+	client := &http.Client{Timeout: 0} // governed by dlCtx + stall watchdog
 	resp, err := client.Do(req)
 	if err != nil {
 		return err
@@ -444,16 +462,84 @@ func downloadFileAtomic(client *http.Client, urlStr string, dest string) error {
 	if resp.StatusCode != 200 {
 		return fmt.Errorf("HTTP %d from %s", resp.StatusCode, urlStr)
 	}
+
+	_ = os.MkdirAll(filepath.Dir(dest), 0755)
 	part := dest + ".part"
 	out, err := os.OpenFile(part, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0755)
 	if err != nil {
 		return err
 	}
-	if _, err := io.Copy(out, resp.Body); err != nil {
-		_ = out.Close()
-		return err
+
+	total := resp.ContentLength
+	var done int64
+	var lastActivity int64 = time.Now().UnixNano()
+	var stalled int32
+
+	// 60-second idle stall watchdog
+	watchDone := make(chan struct{})
+	go func() {
+		ticker := time.NewTicker(5 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-watchDone:
+				return
+			case <-dlCtx.Done():
+				_ = resp.Body.Close()
+				return
+			case <-ticker.C:
+				last := time.Unix(0, atomic.LoadInt64(&lastActivity))
+				if time.Since(last) > 60*time.Second {
+					atomic.StoreInt32(&stalled, 1)
+					cancel()
+					_ = resp.Body.Close()
+					return
+				}
+			}
+		}
+	}()
+
+	buf := make([]byte, 64*1024)
+	lastReport := time.Now()
+	var copyErr error
+	for {
+		n, rerr := resp.Body.Read(buf)
+		if n > 0 {
+			atomic.StoreInt64(&lastActivity, time.Now().UnixNano())
+			if _, werr := out.Write(buf[:n]); werr != nil {
+				copyErr = werr
+				break
+			}
+			done += int64(n)
+			if onProgress != nil && time.Since(lastReport) >= 200*time.Millisecond {
+				onProgress(done, total)
+				lastReport = time.Now()
+			}
+		}
+		if rerr == io.EOF {
+			break
+		}
+		if rerr != nil {
+			copyErr = rerr
+			break
+		}
 	}
+	close(watchDone)
 	_ = out.Close()
+
+	if copyErr != nil {
+		_ = os.Remove(part)
+		if atomic.LoadInt32(&stalled) == 1 {
+			return fmt.Errorf("download stalled (no data for 60s)")
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return copyErr
+	}
+	if onProgress != nil {
+		onProgress(done, total)
+	}
 	_ = os.Remove(dest)
 	return os.Rename(part, dest)
 }

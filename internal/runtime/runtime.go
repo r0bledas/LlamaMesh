@@ -3,6 +3,7 @@ package runtime
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -54,6 +55,17 @@ func (r *RingLog) Snapshot() []string {
 	return cp
 }
 
+type DownloadItem struct {
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Category   string `json:"category"` // "llamamesh", "llama.cpp", "model", "engine"
+	Status     string `json:"status"`   // "queued", "downloading", "done", "cached", "failed", "cancelled"
+	BytesDone  int64  `json:"bytesDone"`
+	BytesTotal int64  `json:"bytesTotal"`
+	Percent    int    `json:"percent"`
+	Error      string `json:"error,omitempty"`
+}
+
 type Manager struct {
 	mu               sync.Mutex
 	Settings         models.ClusterSettings
@@ -72,6 +84,10 @@ type Manager struct {
 	DownloadStage    string
 	DownloadProgress int
 	DownloadError    string
+	downloads        []*DownloadItem
+	dlCancels        map[string]context.CancelFunc
+	dlSem            chan struct{}
+	dlSeq            int
 }
 
 func NewManager(s models.ClusterSettings) *Manager {
@@ -80,6 +96,8 @@ func NewManager(s models.ClusterSettings) *Manager {
 		Discovery:  discovery.NewService(s.NodeID),
 		WorkerLogs: NewRingLog(500),
 		CoordLogs:  NewRingLog(500),
+		dlCancels:  make(map[string]context.CancelFunc),
+		dlSem:      make(chan struct{}, 3),
 	}
 }
 
@@ -176,6 +194,7 @@ func (m *Manager) StatusSummary() map[string]any {
 			"progress": dlPct,
 			"error":    dlErr,
 		},
+		"downloads": m.ListDownloads(),
 	}
 }
 
@@ -571,36 +590,207 @@ func (m *Manager) TriggerAsyncDownloadWithPeer(preferBackend string, peerDepotUr
 	return nil
 }
 
-func (m *Manager) TriggerAsyncDepotPreload() error {
+func (m *Manager) ListDownloads() []DownloadItem {
 	m.mu.Lock()
-	if m.DownloadActive {
-		m.mu.Unlock()
-		return fmt.Errorf("another download is already in progress")
+	defer m.mu.Unlock()
+	out := make([]DownloadItem, 0, len(m.downloads))
+	for _, it := range m.downloads {
+		out = append(out, *it)
 	}
-	m.DownloadActive = true
-	m.DownloadStage = "Preloading cross-OS LlamaMesh & llama.cpp sharing depot..."
-	m.DownloadProgress = 1
-	m.DownloadError = ""
+	return out
+}
+
+func (m *Manager) CancelDownload(id string) int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	cancelled := 0
+	for _, it := range m.downloads {
+		if id != "" && it.ID != id {
+			continue
+		}
+		if it.Status == "queued" || it.Status == "downloading" {
+			it.Status = "cancelled"
+			it.Error = "Cancelled by user"
+			if cf, ok := m.dlCancels[it.ID]; ok {
+				cf()
+				delete(m.dlCancels, it.ID)
+			}
+			cancelled++
+		}
+	}
+	return cancelled
+}
+
+func (m *Manager) ClearFinishedDownloads() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	kept := make([]*DownloadItem, 0, len(m.downloads))
+	for _, it := range m.downloads {
+		if it.Status == "queued" || it.Status == "downloading" {
+			kept = append(kept, it)
+		}
+	}
+	m.downloads = kept
+}
+
+func (m *Manager) TriggerAsyncDepotPreload() error {
+	return m.TriggerAsyncDepotPreloadTarget(true, true)
+}
+
+func (m *Manager) TriggerAsyncDepotPreloadTarget(includeMesh bool, includeLlama bool) error {
+	if !includeMesh && !includeLlama {
+		return fmt.Errorf("select llamamesh or llama.cpp target")
+	}
+	m.mu.Lock()
 	depotDir := m.Settings.ResolveDepotDir()
+	m.dlSeq++
+	manifestID := fmt.Sprintf("manifest-%d", m.dlSeq)
+	label := "Querying LlamaMesh & llama.cpp releases..."
+	cat := "depot"
+	if includeMesh && !includeLlama {
+		label = "Querying r0bledas/LlamaMesh release..."
+		cat = "llamamesh"
+	} else if !includeMesh && includeLlama {
+		label = "Querying ggml-org/llama.cpp release..."
+		cat = "llama.cpp"
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	mItem := &DownloadItem{
+		ID:       manifestID,
+		Name:     label,
+		Category: cat,
+		Status:   "downloading",
+		Percent:  0,
+	}
+	m.downloads = append(m.downloads, mItem)
+	m.dlCancels[manifestID] = cancel
 	m.mu.Unlock()
 
 	go func() {
-		_, err := binaries.PreloadAllPlatforms(depotDir, true, true, func(stage string, pct int) {
-			m.mu.Lock()
-			m.DownloadStage = stage
-			m.DownloadProgress = pct
-			m.mu.Unlock()
-		})
+		jobs, err := binaries.ResolvePreloadJobs(ctx, depotDir, includeMesh, includeLlama)
 		m.mu.Lock()
-		m.DownloadActive = false
+		delete(m.dlCancels, manifestID)
 		if err != nil {
-			m.DownloadError = err.Error()
-			m.DownloadStage = "Preload failed: " + err.Error()
-		} else {
-			m.DownloadStage = "LAN Binary Sharing Depot Ready"
-			m.DownloadProgress = 100
+			if ctx.Err() != nil {
+				mItem.Status = "cancelled"
+				mItem.Error = "Cancelled by user"
+			} else {
+				mItem.Status = "failed"
+				mItem.Error = err.Error()
+			}
+			m.mu.Unlock()
+			return
+		}
+		// Remove temporary manifest lookup row once concrete file jobs are queued
+		kept := make([]*DownloadItem, 0, len(m.downloads))
+		for _, it := range m.downloads {
+			if it.ID != manifestID {
+				kept = append(kept, it)
+			}
+		}
+		m.downloads = kept
+
+		// Avoid queuing duplicate active files with the same name
+		activeNames := map[string]bool{}
+		for _, it := range m.downloads {
+			if it.Status == "queued" || it.Status == "downloading" {
+				activeNames[it.Name] = true
+			}
+		}
+
+		type queuedRun struct {
+			item *DownloadItem
+			job  binaries.PreloadJob
+			ctx  context.Context
+		}
+		var toRun []queuedRun
+
+		for _, j := range jobs {
+			if activeNames[j.Name] {
+				continue
+			}
+			m.dlSeq++
+			id := fmt.Sprintf("dl-%d", m.dlSeq)
+			if st, stErr := os.Stat(j.Dest); stErr == nil && st.Size() > 1024*100 && (j.Size <= 0 || st.Size() == j.Size) {
+				m.downloads = append(m.downloads, &DownloadItem{
+					ID:         id,
+					Name:       j.Name,
+					Category:   j.Category,
+					Status:     "cached",
+					BytesDone:  st.Size(),
+					BytesTotal: st.Size(),
+					Percent:    100,
+				})
+				continue
+			}
+			jCtx, jCancel := context.WithCancel(context.Background())
+			it := &DownloadItem{
+				ID:         id,
+				Name:       j.Name,
+				Category:   j.Category,
+				Status:     "queued",
+				BytesTotal: j.Size,
+				Percent:    0,
+			}
+			m.downloads = append(m.downloads, it)
+			m.dlCancels[id] = jCancel
+			activeNames[j.Name] = true
+			toRun = append(toRun, queuedRun{item: it, job: j, ctx: jCtx})
 		}
 		m.mu.Unlock()
+
+		// Launch each file concurrently, bounded by m.dlSem (max 3 parallel downloads)
+		for _, qr := range toRun {
+			qr := qr
+			go func() {
+				select {
+				case m.dlSem <- struct{}{}:
+				case <-qr.ctx.Done():
+					return
+				}
+				defer func() { <-m.dlSem }()
+
+				m.mu.Lock()
+				if qr.item.Status == "cancelled" || qr.ctx.Err() != nil {
+					delete(m.dlCancels, qr.item.ID)
+					m.mu.Unlock()
+					return
+				}
+				qr.item.Status = "downloading"
+				m.mu.Unlock()
+
+				dlErr := binaries.DownloadFileWithContext(qr.ctx, qr.job.URL, qr.job.Dest, func(done, total int64) {
+					m.mu.Lock()
+					qr.item.BytesDone = done
+					if total > 0 {
+						qr.item.BytesTotal = total
+						qr.item.Percent = int((done * 100) / total)
+					} else if qr.item.BytesTotal > 0 {
+						qr.item.Percent = int((done * 100) / qr.item.BytesTotal)
+					}
+					m.mu.Unlock()
+				})
+
+				m.mu.Lock()
+				delete(m.dlCancels, qr.item.ID)
+				if dlErr != nil {
+					if qr.ctx.Err() != nil || qr.item.Status == "cancelled" {
+						qr.item.Status = "cancelled"
+						qr.item.Error = "Cancelled"
+					} else {
+						qr.item.Status = "failed"
+						qr.item.Error = dlErr.Error()
+					}
+				} else {
+					qr.item.Status = "done"
+					qr.item.Percent = 100
+					if qr.item.BytesTotal > 0 {
+						qr.item.BytesDone = qr.item.BytesTotal
+					}
+				}
+				m.mu.Unlock()
+			}()
+		}
 	}()
 	return nil
 }

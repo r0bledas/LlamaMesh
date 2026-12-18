@@ -163,9 +163,82 @@
     .field { display: flex; flex-direction: column; gap: 4px; }
     .field label { font-size: 10px; color: var(--muted); }
     .toast {
-      position: fixed; bottom: 16px; right: 16px; background: #000; color: #fff;
+      position: fixed; bottom: 16px; left: 16px; background: #000; color: #fff;
       border: 1px solid #fff; padding: 8px 14px; font-size: 11px; z-index: 99;
     }
+
+    /* /raudesign Bottom-Right Download Manager Card */
+    .dl-card {
+      position: fixed; bottom: 16px; right: 16px; width: 430px; max-width: calc(100vw - 32px);
+      background: #0c0c0c; border: 1px solid #ffffff; z-index: 80;
+      display: flex; flex-direction: column;
+    }
+    .dl-card-head {
+      height: 36px; padding: 0 10px; background: #000000; border-bottom: 1px solid #333333;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-weight: 700; font-size: 11px; letter-spacing: 0.5px;
+    }
+    .dl-card-actions { display: flex; gap: 4px; align-items: center; }
+    .dl-card-body {
+      max-height: 300px; overflow-y: auto; padding: 8px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .dl-row {
+      background: #000000; border: 1px solid #333333; padding: 7px 8px;
+      display: flex; flex-direction: column; gap: 5px;
+    }
+    .dl-row-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .dl-name {
+      font-size: 11px; color: #ffffff; overflow: hidden; text-overflow: ellipsis;
+      white-space: nowrap; flex: 1;
+    }
+    .dl-tag {
+      min-width: 72px; height: 18px; padding: 0 5px; font-size: 10px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border: 1px solid #444444; background: #000000; color: #888888; box-sizing: border-box;
+    }
+    .dl-tag-on { background: #ffffff; color: #000000; border-color: #ffffff; font-weight: 700; }
+    .dl-tag-hi { color: #ffffff; border-color: #888888; }
+    .dl-meta {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 10px; color: #888888;
+    }
+    .dl-bar { width: 100%; height: 6px; background: #000000; border: 1px solid #444444; }
+    .dl-bar-fill { height: 100%; background: #ffffff; width: 0%; }
+    .dl-fab {
+      position: fixed; bottom: 16px; right: 16px; z-index: 79;
+      background: #000000; color: #ffffff; border: 1px solid #ffffff;
+      height: 32px; padding: 0 12px; font-family: var(--mono); font-size: 11px;
+      font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .dl-fab:hover { background: #ffffff; color: #000000; }
+
+    /* /raudesign Modal Overlay for Downloaded Files Viewer */
+    .modal-scrim {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.88); z-index: 95;
+      display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-box {
+      width: 820px; max-width: 100%; max-height: 84vh;
+      background: #0c0c0c; border: 1px solid #ffffff;
+      display: flex; flex-direction: column;
+    }
+    .modal-head {
+      height: 48px; min-height: 48px; padding: 0 16px; background: #000000;
+      border-bottom: 1px solid #333333; display: flex; align-items: center;
+      justify-content: space-between; gap: 10px; font-weight: 700; font-size: 12px;
+      box-sizing: border-box;
+    }
+    .modal-body {
+      padding: 14px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+    }
+    .file-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 6px 8px; border: 1px solid #262626; background: #000000; font-size: 11px;
+    }
+    .file-row:hover { border-color: #777777; }
   </style>
 </head>
 <body>
@@ -266,7 +339,9 @@
           <span id="workersHeadTitle">DISCOVERED MESH WORKERS (0)</span>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button class="btn btn-sm" id="scanNowBtn" type="button">SCAN LAN + TAILSCALE</button>
-            <button class="btn btn-invert btn-sm" id="clusterPreloadDepotBtn" type="button">PRELOAD ALL OS BINARIES</button>
+            <button class="btn btn-invert btn-sm" id="clusterPreloadMeshBtn" type="button">PRELOAD LLAMAMESH</button>
+            <button class="btn btn-invert btn-sm" id="clusterPreloadLlamaBtn" type="button">PRELOAD LLAMA.CPP</button>
+            <button class="btn btn-sm" id="clusterViewDownloadedBtn" type="button">VIEW DOWNLOADED</button>
             <button class="btn btn-sm" id="clusterDoctorFixBtn" type="button">DOCTOR &amp; FIX</button>
           </div>
         </div>
@@ -288,10 +363,12 @@
       <!-- LAN Binary Sharing Depot (Offline Onboarding) -->
       <div class="panel">
         <div class="panel-head">
-          <span>LAN BINARY SHARING DEPOT // PRELOAD ALL CROSS-OS BINARIES FOR OFFLINE PEERS</span>
+          <span>LAN BINARY SHARING DEPOT // OFFLINE CROSS-OS PEER ONBOARDING</span>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-invert btn-sm" id="preloadMeshBtn" type="button">PRELOAD LLAMAMESH</button>
+            <button class="btn btn-invert btn-sm" id="preloadLlamaBtn" type="button">PRELOAD LLAMA.CPP</button>
+            <button class="btn btn-sm" id="viewDownloadedBtn" type="button">VIEW DOWNLOADED</button>
             <a class="btn btn-sm" id="openDepotPortalLink" href="/depot" target="_blank" rel="noopener">OPEN /DEPOT</a>
-            <button class="btn btn-invert btn-sm" id="preloadDepotBtn" type="button">PRELOAD ALL OS BINARIES</button>
           </div>
         </div>
         <div class="panel-body">
@@ -464,7 +541,9 @@
           </div>
           <div style="border-top:1px solid #222;padding-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             <button class="btn" id="reinstallLlamaBtn" type="button">UPDATE / REINSTALL LLAMA.CPP</button>
-            <button class="btn btn-invert" id="settingsPreloadDepotBtn" type="button">PRELOAD ALL OS BINARIES (DEPOT)</button>
+            <button class="btn btn-invert" id="settingsPreloadMeshBtn" type="button">PRELOAD LLAMAMESH</button>
+            <button class="btn btn-invert" id="settingsPreloadLlamaBtn" type="button">PRELOAD LLAMA.CPP</button>
+            <button class="btn" id="settingsViewDownloadedBtn" type="button">VIEW DOWNLOADED</button>
             <span id="currentLlamaVerLabel" style="color:var(--muted);font-size:11px;"></span>
           </div>
         </div>
@@ -501,6 +580,38 @@
   </main>
 
   <div id="toastEl" class="toast hidden"></div>
+
+  <!-- /raudesign Bottom-Right Download Manager Card -->
+  <button id="dlFabBtn" class="dl-fab hidden" type="button">
+    <svg width="14" height="14" viewBox="0 0 16 16"><path d="M8 2v8M4 7l4 4 4-4M2 13h12" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
+    <span id="dlFabLabel">DOWNLOADS (0)</span>
+  </button>
+  <aside id="dlCard" class="dl-card hidden" aria-label="Downloads">
+    <div class="dl-card-head">
+      <span id="dlCardTitle">DOWNLOADS // 0 ACTIVE</span>
+      <div class="dl-card-actions">
+        <button class="btn btn-sm" id="dlViewAllBtn" type="button" style="min-width:58px;">FILES</button>
+        <button class="btn btn-sm" id="dlCancelAllBtn" type="button" style="min-width:64px;">CANCEL ALL</button>
+        <button class="btn btn-sm" id="dlClearBtn" type="button" style="min-width:48px;">CLEAR</button>
+        <button class="btn btn-sm" id="dlMinimizeBtn" type="button" style="min-width:26px;padding:0 6px;">_</button>
+      </div>
+    </div>
+    <div class="dl-card-body" id="dlCardBody"></div>
+  </aside>
+
+  <!-- /raudesign Downloaded Files Viewer Modal -->
+  <div id="downloadedModal" class="modal-scrim hidden" role="dialog" aria-modal="true" aria-label="Downloaded Files">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span id="downloadedModalTitle">DOWNLOADED FILES // DEPOT &amp; MODELS</span>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input id="downloadedFilterInp" class="input" placeholder="Search... (/)" style="width:220px;">
+          <button class="btn btn-sm" id="downloadedCloseBtn" type="button">CLOSE [ESC]</button>
+        </div>
+      </div>
+      <div class="modal-body" id="downloadedModalBody"></div>
+    </div>
+  </div>
 
   <script>
     let state = null;
@@ -703,6 +814,128 @@
         populateSettingsForm(state.settings);
         window.__settingsLoaded = true;
       }
+
+      renderDownloadCard(state.downloads || []);
+      if (!document.getElementById('downloadedModal').classList.contains('hidden')) {
+        renderDownloadedModal();
+      }
+    }
+
+    let dlMinimized = false;
+    function fmtMb(bytes) {
+      if (!bytes || bytes <= 0) return '0.0 MB';
+      return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    function renderDownloadCard(items) {
+      const card = document.getElementById('dlCard');
+      const fab = document.getElementById('dlFabBtn');
+      const body = document.getElementById('dlCardBody');
+      const title = document.getElementById('dlCardTitle');
+      const fabLbl = document.getElementById('dlFabLabel');
+      const active = items.filter(i => i.status === 'downloading' || i.status === 'queued').length;
+      const done = items.filter(i => i.status === 'done' || i.status === 'cached').length;
+
+      if (items.length === 0) {
+        card.classList.add('hidden');
+        fab.classList.add('hidden');
+        return;
+      }
+      title.textContent = `DOWNLOADS // ${active} ACTIVE • ${done}/${items.length} READY`;
+      fabLbl.textContent = active > 0 ? `DOWNLOADS (${active} ACTIVE)` : `DOWNLOADS (${done}/${items.length})`;
+      card.classList.toggle('hidden', dlMinimized);
+      fab.classList.toggle('hidden', !dlMinimized);
+
+      body.innerHTML = items.map(it => {
+        const isLive = it.status === 'downloading' || it.status === 'queued';
+        const tagCls = it.status === 'downloading' ? 'dl-tag dl-tag-on'
+          : (it.status === 'done' || it.status === 'cached' ? 'dl-tag dl-tag-hi' : 'dl-tag');
+        const stTxt = it.status.toUpperCase();
+        const sizeTxt = it.bytesTotal > 0
+          ? `${fmtMb(it.bytesDone)} / ${fmtMb(it.bytesTotal)} (${it.percent}%)`
+          : (it.bytesDone > 0 ? `${fmtMb(it.bytesDone)}` : (it.error || it.category.toUpperCase()));
+        return `
+          <div class="dl-row">
+            <div class="dl-row-top">
+              <span class="dl-name" title="${esc(it.name)}">${esc(it.name)}</span>
+              <span class="${tagCls}">${esc(stTxt)}</span>
+              ${isLive ? `<button class="btn btn-sm" style="min-width:26px;height:18px;padding:0 5px;" onclick="cancelDownload('${esc(it.id)}')" title="Cancel">X</button>` : ''}
+            </div>
+            <div class="dl-bar"><div class="dl-bar-fill" style="width:${Math.min(100, Math.max(0, it.percent || 0))}%"></div></div>
+            <div class="dl-meta">
+              <span>${esc(it.category.toUpperCase())}</span>
+              <span>${esc(it.error ? it.error : sizeTxt)}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openDownloadedModal() {
+      document.getElementById('downloadedModal').classList.remove('hidden');
+      renderDownloadedModal();
+      document.getElementById('downloadedFilterInp').focus();
+    }
+
+    function closeDownloadedModal() {
+      document.getElementById('downloadedModal').classList.add('hidden');
+    }
+
+    function renderDownloadedModal() {
+      if (!state) return;
+      const q = (document.getElementById('downloadedFilterInp').value || '').trim().toLowerCase();
+      const dep = state.depot || {};
+      const meshFiles = (dep.llamameshFiles || []).filter(f => !q || f.name.toLowerCase().includes(q));
+      const llamaFiles = (dep.llamaCppFiles || []).filter(f => !q || f.name.toLowerCase().includes(q));
+      const ggufModels = (state.models || []).filter(m => !q || m.fileName.toLowerCase().includes(q));
+      const totalCount = meshFiles.length + llamaFiles.length + ggufModels.length;
+
+      document.getElementById('downloadedModalTitle').textContent =
+        `DOWNLOADED FILES // ${totalCount} SHOWN (DEPOT: ${dep.totalSizeMb || 0} MB)`;
+
+      const mkSection = (heading, rowsHtml) => `
+        <div class="panel" style="margin-bottom:0;">
+          <div class="panel-head"><span>${heading}</span></div>
+          <div class="panel-body" style="gap:5px;">
+            ${rowsHtml || '<div style="color:var(--muted);font-size:11px;">None downloaded yet.</div>'}
+          </div>
+        </div>
+      `;
+
+      const meshHtml = meshFiles.map(f => `
+        <div class="file-row">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(f.name)}</span>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span class="dl-tag dl-tag-hi">${f.sizeMb} MB</span>
+            <a class="btn btn-sm" href="/depot/files/llamamesh/${encodeURIComponent(f.name)}" target="_blank" rel="noopener">GET</a>
+          </div>
+        </div>
+      `).join('');
+
+      const llamaHtml = llamaFiles.map(f => `
+        <div class="file-row">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(f.name)}</span>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span class="dl-tag dl-tag-hi">${f.sizeMb} MB</span>
+            <a class="btn btn-sm" href="/depot/files/llama.cpp/${encodeURIComponent(f.name)}" target="_blank" rel="noopener">GET</a>
+          </div>
+        </div>
+      `).join('');
+
+      const modelsHtml = ggufModels.map(m => `
+        <div class="file-row">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(m.filePath)}">${esc(m.fileName)}</span>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span class="dl-tag">${esc(m.quantization || 'GGUF')}</span>
+            <span class="dl-tag dl-tag-hi">${m.sizeGb} GB</span>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('downloadedModalBody').innerHTML =
+        mkSection(`LLAMAMESH CROSS-OS BINARIES (${meshFiles.length})`, meshHtml) +
+        mkSection(`LLAMA.CPP ENGINE & RUNTIME ARCHIVES (${llamaFiles.length})`, llamaHtml) +
+        mkSection(`LOCAL GGUF MODELS (${ggufModels.length})`, modelsHtml);
     }
 
     function populateSettingsForm(s) {
@@ -824,17 +1057,59 @@
     document.getElementById('hfSearchInp').addEventListener('keydown', (e) => { if (e.key === 'Enter') runHfSearch(e.target.value); });
     document.getElementById('hfTrendingBtn').addEventListener('click', () => runHfSearch(''));
     document.getElementById('hfCloseFilesBtn').addEventListener('click', () => document.getElementById('hfFilesPanel').classList.add('hidden'));
-    async function triggerPreloadDepot() {
+    async function triggerPreloadDepot(target) {
       try {
-        await api('/api/preload-depot', 'POST', {});
-        switchTab('dashboard');
-        toast('PRELOADING ALL CROSS-OS BINARIES INTO LAN DEPOT...');
+        dlMinimized = false;
+        await api('/api/preload-depot', 'POST', { target });
+        toast(target === 'llamamesh' ? 'QUEUING LLAMAMESH CROSS-OS BINARIES...' : 'QUEUING ALL LLAMA.CPP ENGINE BINARIES...');
         pollStatus();
       } catch (e) { toast(e.message); }
     }
-    ['preloadDepotBtn', 'clusterPreloadDepotBtn', 'settingsPreloadDepotBtn'].forEach(id => {
+    window.cancelDownload = async (id) => {
+      try {
+        await api('/api/downloads/cancel', 'POST', { id: id || '' });
+        toast(id ? 'DOWNLOAD CANCELLED' : 'ALL ACTIVE DOWNLOADS CANCELLED');
+        pollStatus();
+      } catch (e) { toast(e.message); }
+    };
+
+    ['preloadMeshBtn', 'clusterPreloadMeshBtn', 'settingsPreloadMeshBtn'].forEach(id => {
       const el = document.getElementById(id);
-      if (el) el.addEventListener('click', triggerPreloadDepot);
+      if (el) el.addEventListener('click', () => triggerPreloadDepot('llamamesh'));
+    });
+    ['preloadLlamaBtn', 'clusterPreloadLlamaBtn', 'settingsPreloadLlamaBtn'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('click', () => triggerPreloadDepot('llama.cpp'));
+    });
+    ['viewDownloadedBtn', 'clusterViewDownloadedBtn', 'settingsViewDownloadedBtn', 'dlViewAllBtn'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('click', openDownloadedModal);
+    });
+    document.getElementById('dlCancelAllBtn').addEventListener('click', () => window.cancelDownload(''));
+    document.getElementById('dlClearBtn').addEventListener('click', async () => {
+      await api('/api/downloads/clear', 'POST', {});
+      pollStatus();
+    });
+    document.getElementById('dlMinimizeBtn').addEventListener('click', () => {
+      dlMinimized = true;
+      renderDownloadCard((state && state.downloads) || []);
+    });
+    document.getElementById('dlFabBtn').addEventListener('click', () => {
+      dlMinimized = false;
+      renderDownloadCard((state && state.downloads) || []);
+    });
+    document.getElementById('downloadedCloseBtn').addEventListener('click', closeDownloadedModal);
+    document.getElementById('downloadedFilterInp').addEventListener('input', renderDownloadedModal);
+    document.getElementById('downloadedModal').addEventListener('click', (e) => {
+      if (e.target.id === 'downloadedModal') closeDownloadedModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      const modalOpen = !document.getElementById('downloadedModal').classList.contains('hidden');
+      if (e.key === 'Escape' && modalOpen) closeDownloadedModal();
+      if (e.key === '/' && modalOpen && document.activeElement.id !== 'downloadedFilterInp') {
+        e.preventDefault();
+        document.getElementById('downloadedFilterInp').focus();
+      }
     });
     const clusterDocBtn = document.getElementById('clusterDoctorFixBtn');
     if (clusterDocBtn) {

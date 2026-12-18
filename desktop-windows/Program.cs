@@ -55,12 +55,21 @@ public sealed class MainForm : Form
     private readonly Button _btnToggleCoord = new() { Text = "START CLUSTER & SERVE", Width = 200, Height = 32 };
     private readonly Button _btnBench = new() { Text = "BENCHMARK", Width = 110, Height = 32 };
     private readonly Button _btnPickGguf = new() { Text = "PICK .GGUF...", Width = 115, Height = 26 };
-    private readonly Button _btnScan = new() { Text = "SCAN LAN + TAILSCALE", Width = 175, Height = 28 };
-    private readonly Button _btnInstallLlama = new() { Text = "AUTO-INSTALL LLAMA.CPP", Width = 185, Height = 28 };
-    private readonly Button _btnPreloadDepot = new() { Text = "PRELOAD ALL OS BINARIES", Width = 195, Height = 28 };
-    private readonly Button _btnOpenDepot = new() { Text = "OPEN /DEPOT", Width = 115, Height = 28 };
-    private readonly Button _btnDoctorFix = new() { Text = "DOCTOR & FIX", Width = 125, Height = 28 };
-    private readonly Button _btnOpenStudio = new() { Text = "OPEN WEB STUDIO", Width = 145, Height = 28 };
+    private readonly Button _btnScan = new() { Text = "SCAN LAN + TAILSCALE", Width = 170, Height = 28 };
+    private readonly Button _btnInstallLlama = new() { Text = "AUTO-INSTALL LLAMA.CPP", Width = 180, Height = 28 };
+    private readonly Button _btnPreloadMesh = new() { Text = "PRELOAD LLAMAMESH", Width = 155, Height = 28 };
+    private readonly Button _btnPreloadLlama = new() { Text = "PRELOAD LLAMA.CPP", Width = 155, Height = 28 };
+    private readonly Button _btnViewDownloads = new() { Text = "DOWNLOADS / FILES", Width = 150, Height = 28 };
+    private readonly Button _btnOpenDepot = new() { Text = "OPEN /DEPOT", Width = 110, Height = 28 };
+    private readonly Button _btnDoctorFix = new() { Text = "DOCTOR & FIX", Width = 120, Height = 28 };
+    private readonly Button _btnOpenStudio = new() { Text = "OPEN WEB STUDIO", Width = 140, Height = 28 };
+
+    // Tab 7: Downloads & Downloaded Files
+    private readonly ListView _lvDownloads = new() { View = View.Details, FullRowSelect = true, GridLines = true, Dock = DockStyle.Fill };
+    private readonly ListView _lvDownloadedFiles = new() { View = View.Details, FullRowSelect = true, GridLines = true, Dock = DockStyle.Fill };
+    private readonly Button _btnDlCancelSel = new() { Text = "CANCEL SELECTED", Width = 145, Height = 28 };
+    private readonly Button _btnDlCancelAll = new() { Text = "CANCEL ALL", Width = 115, Height = 28 };
+    private readonly Button _btnDlClear = new() { Text = "CLEAR FINISHED", Width = 135, Height = 28 };
 
     // Tab 2: Models Hub
     private readonly TextBox _txtHfQuery = new() { Width = 360, PlaceholderText = "Search HF GGUF (qwen2.5, llama-3.2, gemma, deepseek)..." };
@@ -111,7 +120,8 @@ public sealed class MainForm : Form
     private readonly TextBox _setExtraWorker = new() { Width = 440, PlaceholderText = "Raw extra rpc-server flags..." };
     private readonly Button _btnSaveSettings = new() { Text = "SAVE SETTINGS", Width = 150, Height = 30 };
     private readonly Button _btnSettingsReinstall = new() { Text = "UPDATE / REINSTALL LLAMA.CPP", Width = 225, Height = 30 };
-    private readonly Button _btnSettingsPreload = new() { Text = "PRELOAD ALL OS BINARIES", Width = 200, Height = 30 };
+    private readonly Button _btnSettingsPreloadMesh = new() { Text = "PRELOAD LLAMAMESH", Width = 165, Height = 30 };
+    private readonly Button _btnSettingsPreloadLlama = new() { Text = "PRELOAD LLAMA.CPP", Width = 165, Height = 30 };
 
     // Tab 5: Doctor
     private readonly Button _btnRunDoctor = new() { Text = "RUN CHECKS", Width = 125, Height = 28 };
@@ -179,12 +189,13 @@ public sealed class MainForm : Form
         _pnlTransfer.Controls.Add(_lblTransfer);
         _pnlTransfer.Controls.Add(_pbTransfer);
 
-        // Build 6 Tabs
+        // Build Tabs
         _tabs.TabPages.Add(BuildClusterTab());
         _tabs.TabPages.Add(BuildHubTab());
         _tabs.TabPages.Add(BuildChatTab());
         _tabs.TabPages.Add(BuildSettingsTab());
         _tabs.TabPages.Add(BuildDoctorTab());
+        _tabs.TabPages.Add(BuildDownloadsTab());
         _tabs.TabPages.Add(BuildLogsTab());
 
         outer.Controls.Add(headerPanel, 0, 0);
@@ -252,11 +263,13 @@ public sealed class MainForm : Form
         var actionStrip = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(0, 6, 0, 6) };
         StyleButton(_btnScan, false);
         StyleButton(_btnInstallLlama, false);
-        StyleButton(_btnPreloadDepot, true);
+        StyleButton(_btnPreloadMesh, true);
+        StyleButton(_btnPreloadLlama, true);
+        StyleButton(_btnViewDownloads, false);
         StyleButton(_btnOpenDepot, false);
         StyleButton(_btnDoctorFix, false);
         StyleButton(_btnOpenStudio, false);
-        actionStrip.Controls.AddRange(new Control[] { _btnScan, _btnPreloadDepot, _btnInstallLlama, _btnOpenDepot, _btnDoctorFix, _btnOpenStudio });
+        actionStrip.Controls.AddRange(new Control[] { _btnScan, _btnPreloadMesh, _btnPreloadLlama, _btnViewDownloads, _btnInstallLlama, _btnOpenDepot, _btnDoctorFix, _btnOpenStudio });
 
         ctrlGrid.Controls.Add(grpWorker, 0, 0);
         ctrlGrid.Controls.Add(grpCoord, 1, 0);
@@ -453,8 +466,9 @@ public sealed class MainForm : Form
         var btns = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, Margin = new Padding(4, 6, 4, 10) };
         StyleButton(_btnSaveSettings, true);
         StyleButton(_btnSettingsReinstall, false);
-        StyleButton(_btnSettingsPreload, true);
-        btns.Controls.AddRange(new Control[] { _btnSaveSettings, _btnSettingsReinstall, _btnSettingsPreload });
+        StyleButton(_btnSettingsPreloadMesh, true);
+        StyleButton(_btnSettingsPreloadLlama, true);
+        btns.Controls.AddRange(new Control[] { _btnSaveSettings, _btnSettingsReinstall, _btnSettingsPreloadMesh, _btnSettingsPreloadLlama });
 
         stack.Controls.Add(grid);
         stack.Controls.Add(checks);
@@ -484,6 +498,44 @@ public sealed class MainForm : Form
 
         root.Controls.Add(bar, 0, 0);
         root.Controls.Add(_lvDoctor, 0, 1);
+        page.Controls.Add(root);
+        return page;
+    }
+
+    private TabPage BuildDownloadsTab()
+    {
+        var page = StyledTab("DOWNLOADS");
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new Padding(8) };
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(0, 0, 0, 6) };
+        StyleButton(_btnDlCancelSel, false);
+        StyleButton(_btnDlCancelAll, true);
+        StyleButton(_btnDlClear, false);
+        bar.Controls.AddRange(new Control[] { _btnDlCancelSel, _btnDlCancelAll, _btnDlClear });
+
+        var grpActive = StyledGroup("PER-FILE DOWNLOAD QUEUE (INDIVIDUAL PROGRESS & CANCEL)");
+        StyleListView(_lvDownloads);
+        _lvDownloads.Columns.Add("File", 360);
+        _lvDownloads.Columns.Add("Category", 95);
+        _lvDownloads.Columns.Add("Status", 105);
+        _lvDownloads.Columns.Add("Progress", 90);
+        _lvDownloads.Columns.Add("Transferred", 170);
+        _lvDownloads.Columns.Add("Note", 200);
+        grpActive.Controls.Add(_lvDownloads);
+
+        var grpFiles = StyledGroup("ALL DOWNLOADED FILES (DEPOT LLAMAMESH, LLAMA.CPP & LOCAL MODELS)");
+        StyleListView(_lvDownloadedFiles);
+        _lvDownloadedFiles.Columns.Add("Category", 110);
+        _lvDownloadedFiles.Columns.Add("Filename", 520);
+        _lvDownloadedFiles.Columns.Add("Size", 120);
+        grpFiles.Controls.Add(_lvDownloadedFiles);
+
+        root.Controls.Add(bar, 0, 0);
+        root.Controls.Add(grpActive, 0, 1);
+        root.Controls.Add(grpFiles, 0, 2);
         page.Controls.Add(root);
         return page;
     }
@@ -636,8 +688,32 @@ public sealed class MainForm : Form
         _btnInstallLlama.Click += async (_, _) => await TriggerInstallLlamaAsync();
         _btnSettingsReinstall.Click += async (_, _) => await TriggerInstallLlamaAsync();
 
-        _btnPreloadDepot.Click += async (_, _) => await TriggerPreloadDepotAsync();
-        _btnSettingsPreload.Click += async (_, _) => await TriggerPreloadDepotAsync();
+        _btnPreloadMesh.Click += async (_, _) => await TriggerPreloadDepotAsync("llamamesh");
+        _btnSettingsPreloadMesh.Click += async (_, _) => await TriggerPreloadDepotAsync("llamamesh");
+        _btnPreloadLlama.Click += async (_, _) => await TriggerPreloadDepotAsync("llama.cpp");
+        _btnSettingsPreloadLlama.Click += async (_, _) => await TriggerPreloadDepotAsync("llama.cpp");
+        _btnViewDownloads.Click += (_, _) => _tabs.SelectedIndex = 5;
+
+        _btnDlCancelSel.Click += async (_, _) =>
+        {
+            if (_lvDownloads.SelectedItems.Count == 0) return;
+            var id = _lvDownloads.SelectedItems[0].Tag as string ?? "";
+            if (!string.IsNullOrEmpty(id))
+            {
+                await PostJsonAsync("/api/downloads/cancel", JsonSerializer.Serialize(new { id }));
+                await RefreshStateAsync();
+            }
+        };
+        _btnDlCancelAll.Click += async (_, _) =>
+        {
+            await PostJsonAsync("/api/downloads/cancel", "{}");
+            await RefreshStateAsync();
+        };
+        _btnDlClear.Click += async (_, _) =>
+        {
+            await PostJsonAsync("/api/downloads/clear", "{}");
+            await RefreshStateAsync();
+        };
 
         _btnOpenDepot.Click += (_, _) => OpenUrl(_depotPortalUrl);
         _btnOpenStudio.Click += (_, _) => OpenUrl(_apiBase);
@@ -762,10 +838,11 @@ public sealed class MainForm : Form
         await RefreshStateAsync();
     }
 
-    private async Task TriggerPreloadDepotAsync()
+    private async Task TriggerPreloadDepotAsync(string target)
     {
-        AppendLog("Preloading all cross-OS LlamaMesh + llama.cpp binaries into local LAN Sharing Depot...");
-        await PostJsonAsync("/api/preload-depot", "{}");
+        AppendLog($"Queuing {target} cross-OS binaries into local LAN Sharing Depot...");
+        await PostJsonAsync("/api/preload-depot", JsonSerializer.Serialize(new { target }));
+        _tabs.SelectedIndex = 5; // DOWNLOADS tab
         await RefreshStateAsync();
     }
 
@@ -1122,6 +1199,66 @@ public sealed class MainForm : Form
             }
             if (prevSel >= 0 && prevSel < _lvWorkers.Items.Count) _lvWorkers.Items[prevSel].Selected = true;
             _lvWorkers.EndUpdate();
+
+            // Per-file downloads queue + all downloaded files sync
+            if (root.TryGetProperty("downloads", out var dlsArr))
+            {
+                int prevDlSel = _lvDownloads.SelectedIndices.Count > 0 ? _lvDownloads.SelectedIndices[0] : -1;
+                int activeDls = 0;
+                _lvDownloads.BeginUpdate();
+                _lvDownloads.Items.Clear();
+                foreach (var d in dlsArr.EnumerateArray())
+                {
+                    string st = d.GetProperty("status").GetString() ?? "";
+                    if (st == "downloading" || st == "queued") activeDls++;
+                    long doneB = d.GetProperty("bytesDone").GetInt64();
+                    long totB = d.GetProperty("bytesTotal").GetInt64();
+                    int pct = d.GetProperty("percent").GetInt32();
+                    string errTxt = d.TryGetProperty("error", out var eEl) ? (eEl.GetString() ?? "") : "";
+                    var item = new ListViewItem(d.GetProperty("name").GetString() ?? "");
+                    item.SubItems.Add(d.GetProperty("category").GetString() ?? "");
+                    item.SubItems.Add(st.ToUpperInvariant());
+                    item.SubItems.Add($"{pct}%");
+                    item.SubItems.Add(totB > 0 ? $"{doneB / 1048576.0:0.0} / {totB / 1048576.0:0.0} MB" : $"{doneB / 1048576.0:0.0} MB");
+                    item.SubItems.Add(errTxt);
+                    item.Tag = d.GetProperty("id").GetString() ?? "";
+                    _lvDownloads.Items.Add(item);
+                }
+                if (prevDlSel >= 0 && prevDlSel < _lvDownloads.Items.Count) _lvDownloads.Items[prevDlSel].Selected = true;
+                _lvDownloads.EndUpdate();
+                _tabs.TabPages[5].Text = activeDls > 0 ? $"DOWNLOADS ({activeDls})" : "DOWNLOADS";
+            }
+
+            _lvDownloadedFiles.BeginUpdate();
+            _lvDownloadedFiles.Items.Clear();
+            if (depot.TryGetProperty("llamameshFiles", out var mfArr))
+            {
+                foreach (var f in mfArr.EnumerateArray())
+                {
+                    var item = new ListViewItem("LLAMAMESH");
+                    item.SubItems.Add(f.GetProperty("name").GetString() ?? "");
+                    item.SubItems.Add($"{f.GetProperty("sizeMb").GetDouble():0.1} MB");
+                    _lvDownloadedFiles.Items.Add(item);
+                }
+            }
+            if (depot.TryGetProperty("llamaCppFiles", out var lfArr))
+            {
+                foreach (var f in lfArr.EnumerateArray())
+                {
+                    var item = new ListViewItem("LLAMA.CPP");
+                    item.SubItems.Add(f.GetProperty("name").GetString() ?? "");
+                    item.SubItems.Add($"{f.GetProperty("sizeMb").GetDouble():0.1} MB");
+                    _lvDownloadedFiles.Items.Add(item);
+                }
+            }
+            foreach (var m in modelsArr.EnumerateArray())
+            {
+                var item = new ListViewItem("GGUF MODEL");
+                item.SubItems.Add(m.GetProperty("fileName").GetString() ?? "");
+                item.SubItems.Add($"{m.GetProperty("sizeGb").GetDouble():0.2} GB");
+                _lvDownloadedFiles.Items.Add(item);
+            }
+            _lvDownloadedFiles.EndUpdate();
 
             // Logs sync
             var logsRaw = await _http.GetStringAsync(_apiBase + "/api/logs");

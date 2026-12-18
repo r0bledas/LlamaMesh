@@ -640,17 +640,35 @@ func runWizard(mgr *runtime.Manager) {
 				fmt.Printf("llama.cpp installed successfully.\n\n")
 			}
 		case "6":
-			st, err := binaries.PreloadAllPlatforms(s.ResolveDepotDir(), true, true, func(stage string, pct int) {
-				fmt.Printf("\r%-72s [%3d%%]", stage, pct)
-			})
-			fmt.Println()
-			if err != nil {
-				fmt.Printf("Preload failed: %v\n\n", err)
-			} else {
-				fmt.Printf("LAN BINARY SHARING DEPOT READY (%d files // %.1f MB)\n", st.TotalFiles, st.TotalSizeMb)
-				fmt.Printf("  Portal URL       : http://%s:%d/depot\n", prim, s.AgentPort)
-				fmt.Printf("  Windows LAN Join : irm http://%s:%d/depot/install.ps1 | iex\n", prim, s.AgentPort)
-				fmt.Printf("  macOS/Linux Join : curl -fsSL http://%s:%d/depot/install.sh | sh\n\n", prim, s.AgentPort)
+			fmt.Println("\nLAN Depot: [a] Preload LlamaMesh Binaries  [b] Preload ALL llama.cpp Engines  [c] Preload Both  [d] View Downloaded Files")
+			fmt.Print("Choose [a/b/c/d]: ")
+			sub, _ := reader.ReadString('\n')
+			switch strings.ToLower(strings.TrimSpace(sub)) {
+			case "a", "b", "c":
+				incMesh := strings.TrimSpace(strings.ToLower(sub)) != "b"
+				incLlama := strings.TrimSpace(strings.ToLower(sub)) != "a"
+				st, err := binaries.PreloadAllPlatforms(s.ResolveDepotDir(), incMesh, incLlama, func(stage string, pct int) {
+					fmt.Printf("\r%-72s [%3d%%]", stage, pct)
+				})
+				fmt.Println()
+				if err != nil {
+					fmt.Printf("Preload failed: %v\n\n", err)
+				} else {
+					fmt.Printf("LAN BINARY SHARING DEPOT READY (%d files // %.1f MB)\n", st.TotalFiles, st.TotalSizeMb)
+					fmt.Printf("  Portal URL       : http://%s:%d/depot\n", prim, s.AgentPort)
+					fmt.Printf("  Windows LAN Join : irm http://%s:%d/depot/install.ps1 | iex\n", prim, s.AgentPort)
+					fmt.Printf("  macOS/Linux Join : curl -fsSL http://%s:%d/depot/install.sh | sh\n\n", prim, s.AgentPort)
+				}
+			case "d":
+				st := binaries.InspectDepot(s.ResolveDepotDir())
+				fmt.Printf("\nDOWNLOADED DEPOT FILES (%d files // %.1f MB in %s):\n", st.TotalFiles, st.TotalSizeMb, st.DepotDir)
+				for _, f := range st.LlamaMeshFiles {
+					fmt.Printf("  [llamamesh] %-44s %.1f MB\n", f.Name, f.SizeMb)
+				}
+				for _, f := range st.LlamaCppFiles {
+					fmt.Printf("  [llama.cpp] %-44s %.1f MB\n", f.Name, f.SizeMb)
+				}
+				fmt.Println()
 			}
 		case "7":
 			fmt.Println("\nModels Hub: [a] Search HF GGUF  [b] Pull owner/repo[:quant] or URL  [c] Auto-Link LM Studio/Downloads")

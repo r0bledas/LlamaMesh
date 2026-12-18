@@ -3,6 +3,17 @@
 All notable changes to **LlamaMesh** are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [1.0.6] - 2026-12-17
+
+### Added
+- **Separate `PRELOAD LLAMAMESH` & `PRELOAD LLAMA.CPP` Controls**: Split binary preloading into independent buttons across Web Studio, Windows Desktop, and the TUI wizard (`POST /api/preload-depot` accepts `{"target": "llamamesh" | "llama.cpp" | "all"}`).
+- **Concurrent Per-File Cancellable Download Manager (`runtime`, `binaries`, `webui`)**:
+  - Replaced the single monolithic sequential preload with up to 3 parallel per-file downloads (`DownloadFileWithContext`), real-time byte progress (`bytesDone` / `bytesTotal` / `percent`), and a **60-second idle/stall watchdog** so a stuck GitHub CDN connection aborts cleanly instead of hanging other files.
+  - Added `POST /api/downloads/cancel` (single item or Cancel All) and `POST /api/downloads/clear` endpoints.
+- **Bottom-Right `/raudesign` Download Popup Card & Downloaded Files Viewer**:
+  - Floating bottom-right monochrome download manager card in Web Studio showing every file with its own progress bar, uniform status badge, MB transferred, per-file cancel button (`X`), `CANCEL ALL`, `CLEAR`, `FILES`, and minimize/restore toggle.
+  - Searchable `VIEW DOWNLOADED` modal (`Esc` to close, `/` to filter) listing every cached LlamaMesh binary, `llama.cpp` engine archive, and local GGUF model, plus matching `DOWNLOADS` tab in Windows Desktop.
+
 ## [1.0.5] - 2026-12-17
 
 ### Changed
