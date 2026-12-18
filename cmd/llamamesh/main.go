@@ -39,10 +39,24 @@ func main() {
 		os.Exit(0)
 	}()
 
-	args := os.Args[1:]
+	rawArgs := os.Args[1:]
+	args := make([]string, 0, len(rawArgs))
+	for _, a := range rawArgs {
+		// macOS LaunchServices passes -psn_0_... when double-clicking a .app bundle
+		if strings.HasPrefix(a, "-psn_") {
+			continue
+		}
+		args = append(args, a)
+	}
 	if len(args) == 0 {
-		// If launched by double-click without interactive terminal stdin, open GUI directly
-		if !isInteractiveStdin() {
+		// If launched by double-click (no interactive terminal or from a macOS .app bundle), open GUI directly
+		launchedFromMacApp := false
+		if goruntime.GOOS == "darwin" {
+			if exe, err := os.Executable(); err == nil && strings.Contains(exe, ".app/Contents/MacOS") {
+				launchedFromMacApp = true
+			}
+		}
+		if launchedFromMacApp || !isInteractiveStdin() {
 			runGui(mgr, false, true)
 			return
 		}

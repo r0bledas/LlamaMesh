@@ -7,9 +7,10 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 )
 
-const Version = "1.0.3"
+const Version = "1.0.4"
 
 type ClusterSettings struct {
 	NodeID                    string             `json:"nodeId"`
@@ -206,10 +207,15 @@ func DefaultSettings() ClusterSettings {
 func PortableRoot() string {
 	if exe, err := os.Executable(); err == nil {
 		dir := filepath.Dir(exe)
-		probe := filepath.Join(dir, ".llamamesh_probe")
-		if err := os.WriteFile(probe, []byte("ok"), 0644); err == nil {
-			_ = os.Remove(probe)
-			return dir
+		// Never write mutable data inside a macOS .app bundle or AppTranslocation path
+		// (modifying files inside .app/Contents/MacOS invalidates the macOS code signature).
+		inMacAppBundle := runtime.GOOS == "darwin" && (strings.Contains(exe, ".app/Contents/") || strings.Contains(exe, "AppTranslocation"))
+		if !inMacAppBundle {
+			probe := filepath.Join(dir, ".llamamesh_probe")
+			if err := os.WriteFile(probe, []byte("ok"), 0644); err == nil {
+				_ = os.Remove(probe)
+				return dir
+			}
 		}
 	}
 	cfgDir, err := os.UserConfigDir()

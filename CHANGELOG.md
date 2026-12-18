@@ -3,6 +3,16 @@
 All notable changes to **LlamaMesh** are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [1.0.4] - 2026-12-17
+
+### Fixed
+- **Unified macOS Releases (Single Apple Silicon & Single Intel `.app` Bundle)**: Removed duplicate standalone `llamamesh-macos-arm64` / `llamamesh-macos-amd64` release files. Releases now publish only two unified macOS packages — `LlamaMesh-macos-arm64.zip` (Apple Silicon) and `LlamaMesh-macos-amd64.zip` (Intel) — each containing a properly built `LlamaMesh.app` (with the `llamamesh` CLI inside `Contents/MacOS/llamamesh`).
+- **Fixed macOS `.app` Launch, Permissions, & Code Signing**:
+  - Built and archived macOS `.app` bundles on a native `macos-latest` GitHub Actions runner with `chmod 755`, ad-hoc `codesign --force --deep --sign -` (required for Apple Silicon execution), `codesign --verify --deep --strict`, and `ditto -c -k --sequesterRsrc --keepParent` to preserve Unix executable bits and signatures.
+  - Filtered macOS LaunchServices `-psn_*` arguments in `cmd/llamamesh/main.go` and auto-launched Web Studio GUI when double-clicked from `.app/Contents/MacOS`.
+  - Updated `PortableRoot()` in `internal/models/models.go` to store config/models/depot in `~/Library/Application Support/LlamaMesh` when running inside a `.app` bundle so macOS code signatures are never invalidated at runtime.
+  - Updated `packaging/install.sh` and LAN `/depot/install.sh` to extract `LlamaMesh.app` into `/Applications` (or `~/Applications`), clear `com.apple.quarantine`, and symlink `~/.local/bin/llamamesh`.
+
 ## [1.0.3] - 2026-12-17
 
 ### Added

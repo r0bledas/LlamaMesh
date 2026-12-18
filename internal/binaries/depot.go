@@ -122,7 +122,7 @@ func PreloadAllPlatforms(depotDir string, includeMeshBins bool, includeLlamaCpp 
 			if resp.StatusCode == 200 && json.NewDecoder(resp.Body).Decode(&rel) == nil {
 				for _, a := range rel.Assets {
 					low := strings.ToLower(a.Name)
-					if strings.HasPrefix(low, "llamamesh-") && !strings.HasSuffix(low, ".zip") {
+					if strings.HasPrefix(low, "llamamesh-") && (!strings.HasSuffix(low, ".zip") || strings.Contains(low, "macos-")) {
 						dst := filepath.Join(meshDir, a.Name)
 						if !seenDest[dst] {
 							seenDest[dst] = true
@@ -342,16 +342,36 @@ Write-Host "Ready! Run: llamamesh join"
 set -eu
 OS=$(uname -s | tr '[:upper:]' '[:lower:]')
 ARCH=$(uname -m)
-case "$OS" in darwin*) P_OS="macos" ;; linux*) P_OS="linux" ;; *) echo "Unsupported OS $OS"; exit 1 ;; esac
 case "$ARCH" in x86_64|amd64) P_ARCH="amd64" ;; arm64|aarch64) P_ARCH="arm64" ;; *) echo "Unsupported arch $ARCH"; exit 1 ;; esac
 DEST="$HOME/.local/bin"
 mkdir -p "$DEST"
-echo "Pulling llamamesh-$P_OS-$P_ARCH from LAN peer http://%s ..."
-curl -fsSL "http://%s/depot/files/llamamesh/llamamesh-$P_OS-$P_ARCH" -o "$DEST/llamamesh"
-chmod +x "$DEST/llamamesh"
+case "$OS" in
+  darwin*)
+    TMP_ZIP="$(mktemp -t llamamesh.XXXXXX).zip"
+    echo "Pulling LlamaMesh-macos-$P_ARCH.zip from LAN peer http://%s ..."
+    curl -fsSL "http://%s/depot/files/llamamesh/LlamaMesh-macos-$P_ARCH.zip" -o "$TMP_ZIP"
+    APP_DIR="/Applications"
+    [ -w "$APP_DIR" ] || { APP_DIR="$HOME/Applications"; mkdir -p "$APP_DIR"; }
+    rm -rf "$APP_DIR/LlamaMesh.app"
+    ditto -x -k "$TMP_ZIP" "$APP_DIR"
+    rm -f "$TMP_ZIP"
+    chmod 755 "$APP_DIR/LlamaMesh.app/Contents/MacOS/llamamesh"
+    xattr -dr com.apple.quarantine "$APP_DIR/LlamaMesh.app" 2>/dev/null || true
+    ln -sf "$APP_DIR/LlamaMesh.app/Contents/MacOS/llamamesh" "$DEST/llamamesh"
+    ;;
+  linux*)
+    echo "Pulling llamamesh-linux-$P_ARCH from LAN peer http://%s ..."
+    curl -fsSL "http://%s/depot/files/llamamesh/llamamesh-linux-$P_ARCH" -o "$DEST/llamamesh"
+    chmod +x "$DEST/llamamesh"
+    ;;
+  *)
+    echo "Unsupported OS $OS"
+    exit 1
+    ;;
+esac
 "$DEST/llamamesh" install-llama --from-peer "http://%s"
 echo "Ready! Run: $DEST/llamamesh join"
-`, host, host, host)
+`, host, host, host, host, host)
 		_, _ = w.Write([]byte(script))
 	})
 

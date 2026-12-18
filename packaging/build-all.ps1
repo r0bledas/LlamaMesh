@@ -42,14 +42,18 @@ Copy-Item (Join-Path $root "README.md") (Join-Path $winStage "README.md") -Force
 Compress-Archive -Path "$winStage\*" -DestinationPath (Join-Path $dist "LlamaMesh-Portable-$ver-win-x64.zip") -Force
 Remove-Item $winStage -Recurse -Force
 
-# Build macOS Apple Silicon .app Bundle ZIP
-Write-Host "Packaging macOS LlamaMesh.app bundle..."
-$macStage = Join-Path $dist "mac_stage\LlamaMesh.app\Contents"
-New-Item -ItemType Directory -Path "$macStage\MacOS", "$macStage\Resources" -Force | Out-Null
-Copy-Item (Join-Path $PSScriptRoot "macos\Info.plist") (Join-Path $macStage "Info.plist") -Force
-Copy-Item (Join-Path $dist "llamamesh-macos-arm64") (Join-Path $macStage "MacOS\llamamesh") -Force
-Compress-Archive -Path (Join-Path $dist "mac_stage\LlamaMesh.app") -DestinationPath (Join-Path $dist "LlamaMesh-$ver-macos-arm64-app.zip") -Force
-Remove-Item (Join-Path $dist "mac_stage") -Recurse -Force
+# Build unified macOS Apple Silicon & Intel .app Bundle ZIPs (no duplicate standalone macOS binaries)
+foreach ($macArch in @("arm64", "amd64")) {
+  Write-Host "Packaging macOS LlamaMesh.app bundle ($macArch)..."
+  $macStage = Join-Path $dist "mac_stage_$macArch\LlamaMesh.app\Contents"
+  New-Item -ItemType Directory -Path "$macStage\MacOS", "$macStage\Resources" -Force | Out-Null
+  Copy-Item (Join-Path $PSScriptRoot "macos\Info.plist") (Join-Path $macStage "Info.plist") -Force
+  $rawBin = Join-Path $dist "llamamesh-macos-$macArch"
+  Copy-Item $rawBin (Join-Path $macStage "MacOS\llamamesh") -Force
+  Compress-Archive -Path (Join-Path $dist "mac_stage_$macArch\LlamaMesh.app") -DestinationPath (Join-Path $dist "LlamaMesh-macos-$macArch.zip") -Force
+  Remove-Item (Join-Path $dist "mac_stage_$macArch") -Recurse -Force
+  Remove-Item $rawBin -Force
+}
 
 # Generate SHA256SUMS.txt
 $sums = Get-ChildItem $dist -File | Sort-Object Name | ForEach-Object {
