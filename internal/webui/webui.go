@@ -195,18 +195,21 @@ func StartServer(mgr *runtime.Manager, bindAll bool) (string, error) {
 		writeJson(w, 200, res)
 	})
 
-	mux.HandleFunc("/api/local-worker/start", func(w http.ResponseWriter, r *http.Request) {
+	startLocalWorker := func(w http.ResponseWriter, r *http.Request) {
 		if err := mgr.StartWorker(true); err != nil {
 			writeJson(w, 500, map[string]string{"error": err.Error()})
 			return
 		}
 		writeJson(w, 200, map[string]any{"ok": true})
-	})
-
-	mux.HandleFunc("/api/local-worker/stop", func(w http.ResponseWriter, r *http.Request) {
+	}
+	stopLocalWorker := func(w http.ResponseWriter, r *http.Request) {
 		mgr.StopWorker()
 		writeJson(w, 200, map[string]any{"ok": true})
-	})
+	}
+	mux.HandleFunc("/api/local-worker/start", startLocalWorker)
+	mux.HandleFunc("/api/local-worker/stop", stopLocalWorker)
+	mux.HandleFunc("/api/worker/start", startLocalWorker)
+	mux.HandleFunc("/api/worker/stop", stopLocalWorker)
 
 	mux.HandleFunc("/api/remote-worker", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
