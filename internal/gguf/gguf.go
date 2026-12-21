@@ -437,9 +437,58 @@ func BuildPlan(
 	}
 	hasLocalGpu := local.GpuSummary != "" && !strings.HasPrefix(strings.ToLower(strings.TrimSpace(local.GpuSummary)), "cpu")
 	if plan.RpcEndpointsArg != "" {
-		args = append(args, "--rpc", plan.RpcEndpointsArg, "-ngl", strconv.Itoa(maxInt(0, inf.GpuLayers)))
-		if (len(plan.Allocations) > 1 || strings.TrimSpace(s.CustomTensorSplit) != "") && plan.TensorSplitArg != "" {
-			args = append(args, "-ts", plan.TensorSplitArg)
+		if hasLocalGpu {
+			// Coordinator has a local GPU (Metal/CUDA/Vulkan): llama.cpp treats local GPU + all RPC endpoints
+			// as offload devices, so -ngl 999 + -ts splits directly across all nodes.
+			args = append(args, "--rpc", plan.RpcEndpointsArg, "-ngl", strconv.Itoa(maxInt(0, inf.GpuLayers)))
+			if (len(plan.Allocations) > 1 || strings.TrimSpace(s.CustomTensorSplit) != "") && plan.TensorSplitArg != "" {
+				args = append(args, "-ts", plan.TensorSplitArg)
+			}
+		} else {
+			// CPU-only Coordinator: llama.cpp's -ts ONLY splits across offload (RPC/GPU) devices and ignores
+			// the local CPU. Translate the slider/allocation percentages into an exact -ngl layer count so
+			// remote RPC workers run their exact % of layers and the local CPU runs the remaining layers!
+			var remotePct float64
+			var remoteTsParts []string
+			hasLocalSlice := false
+			for _, a := range plan.Allocations {
+				if a.Endpoint == "local" {
+					hasLocalSlice = true
+					continue
+				}
+				remotePct += a.SplitPercent
+				remoteTsParts = append(remoteTsParts, strconv.FormatFloat(math.Max(1.0, math.Round(a.SplitPercent*10.0)/10.0), 'f', -1, 64))
+			}
+
+			resolvedNgl := maxInt(0, inf.GpuLayers)
+			if hasLocalSlice && remotePct < 99.5 {
+				totalLayers := model.BlockCount
+				if totalLayers <= 0 {
+					totalLayers = 32
+				}
+				// Offload remotePct% of transformer blocks to RPC; keep the rest on Coordinator CPU.
+				targetNgl := int(math.Round((float64(totalLayers) * remotePct) / 100.0))
+				if remotePct > 0 && targetNgl < 1 {
+					targetNgl = 1
+				}
+				if targetNgl >= totalLayers {
+					targetNgl = totalLayers - 1
+				}
+				if targetNgl < 0 {
+					targetNgl = 0
+				}
+				// Respect an explicit user -ngl cap if lower than totalLayers
+				if inf.GpuLayers > 0 && inf.GpuLayers < totalLayers && inf.GpuLayers < targetNgl {
+					targetNgl = inf.GpuLayers
+				}
+				resolvedNgl = targetNgl
+			}
+
+			args = append(args, "--rpc", plan.RpcEndpointsArg, "-ngl", strconv.Itoa(resolvedNgl))
+			// Only pass -ts when there are 2+ remote RPC devices so llama.cpp distributes the offloaded layers across them.
+			if len(remoteTsParts) > 1 {
+				args = append(args, "-ts", strings.Join(remoteTsParts, ","))
+			}
 		}
 	} else if inf.GpuLayers > 0 && hasLocalGpu {
 		args = append(args, "-ngl", strconv.Itoa(inf.GpuLayers))

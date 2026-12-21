@@ -165,3 +165,33 @@ func TestOllamaBlobZeroCopyScanAndLatencyWarning(t *testing.T) {
 		t.Fatalf("expected high latency warning for 42.5ms worker, got warnings=%v", plan.Warnings)
 	}
 }
+
+func TestBuildPlanCpuCoordinatorTrueLayerSplit(t *testing.T) {
+	s := models.DefaultSettings()
+	s.RoutingMode = "always-mesh"
+	s.CustomTensorSplit = "50,50"
+	local := models.NodeTelemetry{NodeName: "T450", SafeRpcMemoryMb: 10496, GpuSummary: "CPU (amd64)"}
+	workers := []models.NodeTelemetry{
+		{NodeName: "Mac", PrimaryIP: "192.168.1.7", RpcPort: 50052, SafeRpcMemoryMb: 8192, RpcRunning: true},
+	}
+	m := &models.GgufModelInfo{FilePath: "llama-1b.gguf", SizeMb: 600, BlockCount: 16, EmbeddingLength: 2048}
+	plan := BuildPlan(m, &s, local, workers, "llama-server")
+	if !strings.Contains(plan.ResolvedCommandLine, "--rpc 192.168.1.7:50052 -ngl 8") {
+		t.Fatalf("expected CPU coordinator 50/50 split on 16-layer model to emit -ngl 8, got: %s", plan.ResolvedCommandLine)
+	}
+	if strings.Contains(plan.ResolvedCommandLine, "-ts") {
+		t.Fatalf("expected single RPC worker with CPU coordinator to omit -ts, got: %s", plan.ResolvedCommandLine)
+	}
+
+	// 3-node split: 2 remote RPC workers (40%, 40%) + CPU coordinator (20%) on 20-layer model -> -ngl 16 -ts 40,40
+	s.CustomTensorSplit = "40,40,20"
+	workers2 := []models.NodeTelemetry{
+		{NodeName: "Mac", PrimaryIP: "192.168.1.7", RpcPort: 50052, SafeRpcMemoryMb: 8192, RpcRunning: true},
+		{NodeName: "T470", PrimaryIP: "192.168.1.9", RpcPort: 50052, SafeRpcMemoryMb: 8192, RpcRunning: true},
+	}
+	m2 := &models.GgufModelInfo{FilePath: "qwen.gguf", SizeMb: 2000, BlockCount: 20, EmbeddingLength: 2048}
+	plan2 := BuildPlan(m2, &s, local, workers2, "llama-server")
+	if !strings.Contains(plan2.ResolvedCommandLine, "-ngl 16 -ts 40,40") {
+		t.Fatalf("expected 3-node CPU coordinator 40/40/20 split to emit -ngl 16 -ts 40,40, got: %s", plan2.ResolvedCommandLine)
+	}
+}
