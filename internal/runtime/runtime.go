@@ -872,32 +872,43 @@ func (m *Manager) ProvisionRemoteWorker(host string, agentPort int, pin string) 
 
 func (m *Manager) TriggerAsyncModelPull(target string) error {
 	m.mu.Lock()
-	if m.DownloadActive {
-		m.mu.Unlock()
-		return fmt.Errorf("another download is already in progress")
-	}
-	m.DownloadActive = true
-	m.DownloadStage = "Connecting to Hugging Face..."
-	m.DownloadProgress = 1
-	m.DownloadError = ""
 	destDir := m.Settings.ResolveModelsDir()
+	m.dlSeq++
+	itemID := fmt.Sprintf("model-%d", m.dlSeq)
+	displayName := filepath.Base(strings.Split(target, "?")[0])
+	if displayName == "" || displayName == "." || displayName == "/" {
+		displayName = target
+	}
+	item := &DownloadItem{
+		ID:       itemID,
+		Name:     displayName,
+		Category: "model",
+		Status:   "downloading",
+		Percent:  1,
+	}
+	m.downloads = append(m.downloads, item)
 	m.mu.Unlock()
 
 	go func() {
 		savedPath, err := hub.DownloadGguf(target, destDir, func(stage string, pct int) {
 			m.mu.Lock()
-			m.DownloadStage = stage
-			m.DownloadProgress = pct
+			item.Percent = pct
+			if strings.Contains(stage, "@") {
+				if idx := strings.Index(stage, "("); idx >= 0 {
+					item.Error = strings.TrimSuffix(stage[idx+1:], ")")
+				}
+			}
 			m.mu.Unlock()
 		})
 		m.mu.Lock()
-		m.DownloadActive = false
 		if err != nil {
-			m.DownloadError = err.Error()
-			m.DownloadStage = "Failed: " + err.Error()
+			item.Status = "failed"
+			item.Error = err.Error()
 		} else {
-			m.DownloadStage = "Model Ready: " + filepath.Base(savedPath)
-			m.DownloadProgress = 100
+			item.Status = "done"
+			item.Percent = 100
+			item.Name = filepath.Base(savedPath)
+			item.Error = ""
 			m.Settings.SelectedModelPath = savedPath
 			_ = m.Settings.Save()
 		}

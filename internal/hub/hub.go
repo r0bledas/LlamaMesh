@@ -56,17 +56,20 @@ type cachedRepoDetails struct {
 }
 
 type HfGgufFile struct {
-	RepoID       string  `json:"repoId"`
-	RFilename    string  `json:"rfilename"`
-	FileName     string  `json:"fileName"`
-	Quantization string  `json:"quantization"`
-	SizeBytes    int64   `json:"sizeBytes"`
-	SizeMb       int64   `json:"sizeMb"`
-	SizeGb       float64 `json:"sizeGb"`
-	EstimatedMb  int64   `json:"estimatedTotalMb"`
-	DownloadURL  string  `json:"downloadUrl"`
-	IsMmproj     bool    `json:"isMmproj"`
-	IsSplitPart  bool    `json:"isSplitPart"`
+	RepoID       string   `json:"repoId"`
+	RFilename    string   `json:"rfilename"`
+	FileName     string   `json:"fileName"`
+	Quantization string   `json:"quantization"`
+	SizeBytes    int64    `json:"sizeBytes"`
+	SizeMb       int64    `json:"sizeMb"`
+	SizeGb       float64  `json:"sizeGb"`
+	EstimatedMb  int64    `json:"estimatedTotalMb"`
+	DownloadURL  string   `json:"downloadUrl"`
+	IsMmproj     bool     `json:"isMmproj"`
+	IsAuxiliary  bool     `json:"isAuxiliary,omitempty"`
+	IsSplitPart  bool     `json:"isSplitPart"`
+	PartCount    int      `json:"partCount,omitempty"`
+	SplitURLs    []string `json:"splitUrls,omitempty"`
 }
 
 func SearchHuggingFaceGguf(query string, limit int) ([]HfRepoSummary, error) {
@@ -318,7 +321,29 @@ func ListRepoGgufFiles(repoID string) ([]HfGgufFile, error) {
 		return nil, err
 	}
 
+	isAuxGguf := func(low string) bool {
+		return strings.Contains(low, "mmproj") ||
+			strings.Contains(low, "dflash") ||
+			strings.Contains(low, "-mtp") ||
+			strings.Contains(low, "_mtp") ||
+			strings.Contains(low, "draft") ||
+			strings.Contains(low, "imatrix") ||
+			strings.Contains(low, "projector")
+	}
+
 	var files []HfGgufFile
+	type splitGroup struct {
+		prefix   string
+		baseName string
+		quant    string
+		totalSz  int64
+		urls     []string
+		firstRel string
+		isAux    bool
+	}
+	splitGroups := map[string]*splitGroup{}
+	var splitOrder []string
+
 	for _, sib := range payload.Siblings {
 		if !strings.HasSuffix(strings.ToLower(sib.RFilename), ".gguf") {
 			continue
@@ -331,15 +356,39 @@ func ListRepoGgufFiles(repoID string) ([]HfGgufFile, error) {
 		quant := "GGUF"
 		if m := hfQuantRe.FindStringSubmatch(base); len(m) >= 2 {
 			quant = strings.ToUpper(m[1])
+		} else if m := hfQuantRe.FindStringSubmatch(sib.RFilename); len(m) >= 2 {
+			quant = strings.ToUpper(m[1])
 		}
 		var segs []string
 		for _, seg := range strings.Split(sib.RFilename, "/") {
 			segs = append(segs, url.PathEscape(seg))
 		}
 		dlUrl := fmt.Sprintf("https://huggingface.co/%s/resolve/main/%s", cleanRepo, strings.Join(segs, "/"))
+		lowPath := strings.ToLower(sib.RFilename)
+		aux := isAuxGguf(lowPath)
+
+		if hfSplitRe.MatchString(base) {
+			prefix := strings.ToLower(hfSplitRe.ReplaceAllString(sib.RFilename, ""))
+			g, ok := splitGroups[prefix]
+			if !ok {
+				cleanBase := hfSplitRe.ReplaceAllString(base, "") + ".gguf"
+				g = &splitGroup{
+					prefix:   prefix,
+					baseName: cleanBase,
+					quant:    quant,
+					firstRel: sib.RFilename,
+					isAux:    aux,
+				}
+				splitGroups[prefix] = g
+				splitOrder = append(splitOrder, prefix)
+			}
+			g.totalSz += sz
+			g.urls = append(g.urls, dlUrl)
+			continue
+		}
+
 		szMb := sz / (1024 * 1024)
 		estTotal := szMb + int64(float64(szMb)*0.12) + 650
-		lowBase := strings.ToLower(base)
 		files = append(files, HfGgufFile{
 			RepoID:       cleanRepo,
 			RFilename:    sib.RFilename,
@@ -350,13 +399,39 @@ func ListRepoGgufFiles(repoID string) ([]HfGgufFile, error) {
 			SizeGb:       math.Round((float64(sz)/(1024*1024*1024))*100) / 100,
 			EstimatedMb:  estTotal,
 			DownloadURL:  dlUrl,
-			IsMmproj:     strings.Contains(lowBase, "mmproj"),
-			IsSplitPart:  hfSplitRe.MatchString(base),
+			IsMmproj:     strings.Contains(lowPath, "mmproj"),
+			IsAuxiliary:  aux,
+			IsSplitPart:  false,
+			PartCount:    1,
 		})
 	}
+
+	for _, key := range splitOrder {
+		g := splitGroups[key]
+		sort.Strings(g.urls)
+		szMb := g.totalSz / (1024 * 1024)
+		estTotal := szMb + int64(float64(szMb)*0.12) + 650
+		files = append(files, HfGgufFile{
+			RepoID:       cleanRepo,
+			RFilename:    g.firstRel,
+			FileName:     fmt.Sprintf("%s (%d parts)", g.baseName, len(g.urls)),
+			Quantization: g.quant,
+			SizeBytes:    g.totalSz,
+			SizeMb:       szMb,
+			SizeGb:       math.Round((float64(g.totalSz)/(1024*1024*1024))*100) / 100,
+			EstimatedMb:  estTotal,
+			DownloadURL:  g.urls[0],
+			IsMmproj:     strings.Contains(strings.ToLower(g.baseName), "mmproj"),
+			IsAuxiliary:  g.isAux,
+			IsSplitPart:  false,
+			PartCount:    len(g.urls),
+			SplitURLs:    g.urls,
+		})
+	}
+
 	sort.Slice(files, func(i, j int) bool {
-		if files[i].IsMmproj != files[j].IsMmproj {
-			return !files[i].IsMmproj
+		if files[i].IsAuxiliary != files[j].IsAuxiliary {
+			return !files[i].IsAuxiliary
 		}
 		if files[i].SizeBytes != files[j].SizeBytes {
 			return files[i].SizeBytes < files[j].SizeBytes
@@ -558,7 +633,7 @@ func DownloadGguf(idOrUrl string, destDir string, onProgress func(stage string, 
 					if elapsed > 0.2 {
 						speedMb = float64(downloaded-existingBytes) / (1024 * 1024) / elapsed
 					}
-					onProgress(fmt.Sprintf("Pulling %s (%d / %d MB @ %.1f MB/s)",
+					onProgress(fmt.Sprintf("Downloading %s (%d / %d MB @ %.1f MB/s)",
 						fileName, downloaded/(1024*1024), totalBytes/(1024*1024), speedMb), pct)
 				}
 			}
