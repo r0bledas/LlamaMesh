@@ -583,8 +583,34 @@ func DownloadGguf(idOrUrl string, destDir string, onProgress func(stage string, 
 	return finalPath, nil
 }
 
+var (
+	extDirsCacheMu sync.Mutex
+	extDirsCached  []string
+	extDirsCacheTs time.Time
+)
+
 // DiscoverExternalModelDirs locates existing zero-copy GGUF folders (LM Studio, Ollama blobs, Downloads, eLlama)
 func DiscoverExternalModelDirs() []string {
+	extDirsCacheMu.Lock()
+	if !extDirsCacheTs.IsZero() && time.Since(extDirsCacheTs) < 60*time.Second {
+		cp := make([]string, len(extDirsCached))
+		copy(cp, extDirsCached)
+		extDirsCacheMu.Unlock()
+		return cp
+	}
+	extDirsCacheMu.Unlock()
+
+	found := discoverExternalModelDirsUncached()
+	extDirsCacheMu.Lock()
+	extDirsCached = found
+	extDirsCacheTs = time.Now()
+	extDirsCacheMu.Unlock()
+	cp := make([]string, len(found))
+	copy(cp, found)
+	return cp
+}
+
+func discoverExternalModelDirsUncached() []string {
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
 		return nil

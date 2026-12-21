@@ -211,18 +211,38 @@ func DefaultSettings() ClusterSettings {
 	}
 }
 
+func isMessyHostDir(dir string) bool {
+	base := strings.ToLower(filepath.Base(filepath.Clean(dir)))
+	return base == "downloads" || base == "desktop" || base == "tmp" || base == "temp"
+}
+
 func PortableRoot() string {
+	if envRoot := strings.TrimSpace(os.Getenv("LLAMAMESH_HOME")); envRoot != "" {
+		_ = os.MkdirAll(envRoot, 0755)
+		return envRoot
+	}
 	if exe, err := os.Executable(); err == nil {
 		dir := filepath.Dir(exe)
-		// Never write mutable data inside a macOS .app bundle or AppTranslocation path
-		// (modifying files inside .app/Contents/MacOS invalidates the macOS code signature).
+		// Never write mutable data inside a macOS .app bundle, AppTranslocation, Downloads, Desktop, or Temp.
 		inMacAppBundle := runtime.GOOS == "darwin" && (strings.Contains(exe, ".app/Contents/") || strings.Contains(exe, "AppTranslocation"))
-		if !inMacAppBundle {
-			probe := filepath.Join(dir, ".llamamesh_probe")
-			if err := os.WriteFile(probe, []byte("ok"), 0644); err == nil {
-				_ = os.Remove(probe)
-				return dir
+		if !inMacAppBundle && !isMessyHostDir(dir) {
+			// Opt-in portable mode: only store data beside the binary if portable.txt or settings.json already exists there.
+			_, hasPortableMarker := os.Stat(filepath.Join(dir, "portable.txt"))
+			_, hasExistingSettings := os.Stat(filepath.Join(dir, "settings.json"))
+			if hasPortableMarker == nil || hasExistingSettings == nil {
+				probe := filepath.Join(dir, ".llamamesh_probe")
+				if err := os.WriteFile(probe, []byte("ok"), 0644); err == nil {
+					_ = os.Remove(probe)
+					return dir
+				}
 			}
+		}
+	}
+	if runtime.GOOS == "windows" {
+		if localApp := strings.TrimSpace(os.Getenv("LOCALAPPDATA")); localApp != "" {
+			dir := filepath.Join(localApp, "LlamaMesh")
+			_ = os.MkdirAll(dir, 0755)
+			return dir
 		}
 	}
 	cfgDir, err := os.UserConfigDir()

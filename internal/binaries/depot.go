@@ -312,6 +312,10 @@ func RegisterDepotRoutes(mux *http.ServeMux, depotDir string) {
 		}
 		fp := filepath.Join(depotDir, parts[0], parts[1])
 		if _, err := os.Stat(fp); err != nil {
+			if parts[0] == "llamamesh" {
+				http.Redirect(w, r, "https://github.com/r0bledas/LlamaMesh/releases/latest/download/"+parts[1], http.StatusFound)
+				return
+			}
 			http.NotFound(w, r)
 			return
 		}

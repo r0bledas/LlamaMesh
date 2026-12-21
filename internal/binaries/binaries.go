@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/r0bledas/LlamaMesh/internal/sysinfo"
@@ -41,7 +42,39 @@ type GithubReleaseInfo struct {
 	Assets  []GithubReleaseAsset `json:"assets"`
 }
 
+var (
+	inspectCacheMu sync.Mutex
+	inspectCache   = map[string]cachedInspect{}
+)
+
+type cachedInspect struct {
+	res ResolvedBinaries
+	ts  time.Time
+}
+
+func InvalidateInspectCache() {
+	inspectCacheMu.Lock()
+	inspectCache = map[string]cachedInspect{}
+	inspectCacheMu.Unlock()
+}
+
 func Inspect(binDir string) ResolvedBinaries {
+	key := strings.ToLower(filepath.Clean(binDir))
+	inspectCacheMu.Lock()
+	if c, ok := inspectCache[key]; ok && time.Since(c.ts) < 30*time.Second {
+		inspectCacheMu.Unlock()
+		return c.res
+	}
+	inspectCacheMu.Unlock()
+
+	res := inspectUncached(binDir)
+	inspectCacheMu.Lock()
+	inspectCache[key] = cachedInspect{res: res, ts: time.Now()}
+	inspectCacheMu.Unlock()
+	return res
+}
+
+func inspectUncached(binDir string) ResolvedBinaries {
 	res := ResolvedBinaries{BinDir: binDir, VersionTag: "not installed"}
 	ext := ""
 	if runtime.GOOS == "windows" {

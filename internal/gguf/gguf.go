@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/r0bledas/LlamaMesh/internal/models"
 	"github.com/r0bledas/LlamaMesh/internal/sysinfo"
@@ -18,7 +19,17 @@ import (
 
 const ggufMagic uint32 = 0x46554747 // "GGUF" LE
 
-var quantRegex = regexp.MustCompile(`(?i)(I?Q[0-9]+_[A-Z0-9_]+|Q[0-9]+_[0-9]|BF16|F16|F32|MXFP4)`)
+var (
+	quantRegex     = regexp.MustCompile(`(?i)(I?Q[0-9]+_[A-Z0-9_]+|Q[0-9]+_[0-9]|BF16|F16|F32|MXFP4)`)
+	inspectCacheMu sync.RWMutex
+	inspectCache   = map[string]cachedGgufInfo{}
+)
+
+type cachedGgufInfo struct {
+	size    int64
+	modUnix int64
+	info    models.GgufModelInfo
+}
 
 func ScanDirectory(dir string, includeMmproj bool) []models.GgufModelInfo {
 	return ScanDirectories([]string{dir}, includeMmproj)
@@ -140,6 +151,15 @@ func InspectFile(path string) (models.GgufModelInfo, bool) {
 	if err != nil || st.IsDir() || st.Size() < 24 {
 		return models.GgufModelInfo{}, false
 	}
+	cacheKey := strings.ToLower(filepath.Clean(path))
+	modUnix := st.ModTime().UnixNano()
+	inspectCacheMu.RLock()
+	if c, ok := inspectCache[cacheKey]; ok && c.size == st.Size() && c.modUnix == modUnix {
+		inspectCacheMu.RUnlock()
+		return c.info, true
+	}
+	inspectCacheMu.RUnlock()
+
 	f, err := os.Open(path)
 	if err != nil {
 		return models.GgufModelInfo{}, false
@@ -242,6 +262,9 @@ func InspectFile(path string) (models.GgufModelInfo, bool) {
 		m.ExpertUsedCount = eu
 	}
 	m.IsNonChat = m.IsMmproj || IsNonChatModel(m.Architecture, m.FileName)
+	inspectCacheMu.Lock()
+	inspectCache[cacheKey] = cachedGgufInfo{size: st.Size(), modUnix: modUnix, info: m}
+	inspectCacheMu.Unlock()
 	return m, true
 }
 
@@ -370,23 +393,55 @@ func BuildPlan(
 	}
 	if strings.TrimSpace(s.CustomTensorSplit) != "" {
 		plan.TensorSplitArg = strings.TrimSpace(s.CustomTensorSplit)
+		// Reflect custom -ts weights directly in Allocation SplitPercent so sliders & topology bars never snap back!
+		rawParts := strings.Split(plan.TensorSplitArg, ",")
+		if len(rawParts) == len(plan.Allocations) {
+			var vals []float64
+			var tot float64
+			valid := true
+			for _, rp := range rawParts {
+				v, err := strconv.ParseFloat(strings.TrimSpace(rp), 64)
+				if err != nil || v < 0 {
+					valid = false
+					break
+				}
+				vals = append(vals, v)
+				tot += v
+			}
+			if valid && tot > 0 {
+				for i := range plan.Allocations {
+					plan.Allocations[i].SplitPercent = math.Round((vals[i]*1000.0)/tot) / 10.0
+				}
+			}
+		}
+	}
+
+	port := s.CoordinatorPort
+	if port <= 0 {
+		port = 8080
+	}
+	if !sysinfo.IsTcpPortFree(port) {
+		if nextPort := sysinfo.FindNextFreeTcpPort(port+1, 25); nextPort != port {
+			port = nextPort
+		}
 	}
 
 	args := []string{
 		"-m", model.FilePath,
 		"--host", s.CoordinatorHost,
-		"--port", strconv.Itoa(s.CoordinatorPort),
+		"--port", strconv.Itoa(port),
 		"-c", strconv.Itoa(maxInt(0, inf.ContextSize)),
 		"-t", strconv.Itoa(maxInt(1, inf.Threads)),
 		"-b", strconv.Itoa(maxInt(1, inf.BatchSize)),
 		"-ub", strconv.Itoa(maxInt(1, inf.UBatchSize)),
 	}
+	hasLocalGpu := local.GpuSummary != "" && !strings.HasPrefix(strings.ToLower(strings.TrimSpace(local.GpuSummary)), "cpu")
 	if plan.RpcEndpointsArg != "" {
 		args = append(args, "--rpc", plan.RpcEndpointsArg, "-ngl", strconv.Itoa(maxInt(0, inf.GpuLayers)))
 		if (len(plan.Allocations) > 1 || strings.TrimSpace(s.CustomTensorSplit) != "") && plan.TensorSplitArg != "" {
 			args = append(args, "-ts", plan.TensorSplitArg)
 		}
-	} else if inf.GpuLayers > 0 {
+	} else if inf.GpuLayers > 0 && hasLocalGpu {
 		args = append(args, "-ngl", strconv.Itoa(inf.GpuLayers))
 		if strings.TrimSpace(s.CustomTensorSplit) != "" {
 			args = append(args, "-ts", strings.TrimSpace(s.CustomTensorSplit))

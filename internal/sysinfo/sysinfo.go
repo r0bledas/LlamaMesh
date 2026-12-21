@@ -20,12 +20,17 @@ import (
 )
 
 var (
-	gpuOnce     sync.Once
-	cachedGpu   string
-	memCacheMu  sync.Mutex
-	memCacheTot int64
-	memCacheAv  int64
-	memCacheTs  time.Time
+	gpuOnce      sync.Once
+	cachedGpu    string
+	memCacheMu   sync.Mutex
+	memCacheTot  int64
+	memCacheAv   int64
+	memCacheTs   time.Time
+	ipCacheMu    sync.Mutex
+	ipCachePrim  string
+	ipCacheTs    string
+	ipCacheAll   []string
+	ipCacheTime  time.Time
 )
 
 func PlatformTag() string {
@@ -121,8 +126,8 @@ func readMemoryMbUncached() (totalMb int64, availMb int64) {
 }
 
 func ComputeSafeRpcMemoryMb(availMb int64, s *models.ClusterSettings) int64 {
+	totMb, _ := GetMemoryMb()
 	if s.UnrestrictedMemory {
-		totMb, _ := GetMemoryMb()
 		if totMb > availMb {
 			return totMb
 		}
@@ -134,17 +139,24 @@ func ComputeSafeRpcMemoryMb(availMb int64, s *models.ClusterSettings) int64 {
 	}
 	ratio := s.WorkerShareRatio
 	if ratio <= 0 {
-		ratio = 0.70
+		ratio = 0.65
 	}
-	scaled := int64(float64(availMb) * ratio)
-	// Only apply the default 1 GB OS cushion when using standard auto-share ratios (<= 0.85)
+	// Base auto-budget on stable Total RAM (quantized to 256 MB steps) so live OS page-cache
+	// fluctuations don't constantly jitter the UI pool readout or tensor-split sliders.
+	baseMb := totMb
+	if baseMb <= 0 {
+		baseMb = availMb
+	}
+	scaled := int64(float64(baseMb) * ratio)
 	if ratio <= 0.85 {
-		cushionCap := max64(256, availMb-1024)
+		cushionCap := max64(256, baseMb-2048)
 		if scaled > cushionCap {
 			scaled = cushionCap
 		}
 	}
-	return max64(128, scaled)
+	// Quantize to nearest 256 MB for rock-solid stability
+	scaled = (scaled / 256) * 256
+	return max64(256, scaled)
 }
 
 func SplitCliArgs(raw string) []string {
@@ -183,6 +195,29 @@ func IsTailscaleIP(ip net.IP) bool {
 }
 
 func GetLocalIPv4s() (primary string, tailscale string, all []string) {
+	ipCacheMu.Lock()
+	if !ipCacheTime.IsZero() && time.Since(ipCacheTime) < 15*time.Second {
+		p, ts := ipCachePrim, ipCacheTs
+		cp := make([]string, len(ipCacheAll))
+		copy(cp, ipCacheAll)
+		ipCacheMu.Unlock()
+		return p, ts, cp
+	}
+	ipCacheMu.Unlock()
+
+	p, ts, list := getLocalIPv4sUncached()
+	ipCacheMu.Lock()
+	ipCachePrim = p
+	ipCacheTs = ts
+	ipCacheAll = list
+	ipCacheTime = time.Now()
+	ipCacheMu.Unlock()
+	cp := make([]string, len(list))
+	copy(cp, list)
+	return p, ts, cp
+}
+
+func getLocalIPv4sUncached() (primary string, tailscale string, all []string) {
 	var lan []string
 	ifaces, err := net.Interfaces()
 	if err == nil {

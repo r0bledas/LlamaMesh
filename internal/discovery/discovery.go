@@ -57,6 +57,13 @@ func (s *Service) StartListener(discoveryPort int) error {
 			_ = conn.SetReadDeadline(time.Now().Add(1500 * time.Millisecond))
 			n, remote, err := conn.ReadFromUDP(buf)
 			if err != nil {
+				if ne, ok := err.(net.Error); ok && ne.Timeout() {
+					continue
+				}
+				if strings.Contains(err.Error(), "use of closed network connection") {
+					return
+				}
+				time.Sleep(150 * time.Millisecond)
 				continue
 			}
 			var tele models.NodeTelemetry
