@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -21,12 +22,37 @@ var (
 )
 
 type HfRepoSummary struct {
-	ID           string `json:"id"`
-	Author       string `json:"author"`
-	Downloads    int64  `json:"downloads"`
-	Likes        int64  `json:"likes"`
-	PipelineTag  string `json:"pipelineTag"`
-	LastModified string `json:"lastModified"`
+	ID           string   `json:"id"`
+	Author       string   `json:"author"`
+	Downloads    int64    `json:"downloads"`
+	Likes        int64    `json:"likes"`
+	PipelineTag  string   `json:"pipelineTag"`
+	LastModified string   `json:"lastModified"`
+	Tags         []string `json:"tags,omitempty"`
+	Capabilities []string `json:"capabilities,omitempty"`
+}
+
+type HfRepoDetails struct {
+	ID           string       `json:"id"`
+	Author       string       `json:"author"`
+	Downloads    int64        `json:"downloads"`
+	Likes        int64        `json:"likes"`
+	PipelineTag  string       `json:"pipelineTag"`
+	LastModified string       `json:"lastModified"`
+	Architecture string       `json:"architecture"`
+	Capabilities []string     `json:"capabilities"`
+	Readme       string       `json:"readme"`
+	Files        []HfGgufFile `json:"files"`
+}
+
+var (
+	repoCacheMu sync.Mutex
+	repoCache   = map[string]cachedRepoDetails{}
+)
+
+type cachedRepoDetails struct {
+	details HfRepoDetails
+	fetched time.Time
 }
 
 type HfGgufFile struct {
@@ -44,11 +70,22 @@ type HfGgufFile struct {
 }
 
 func SearchHuggingFaceGguf(query string, limit int) ([]HfRepoSummary, error) {
+	return SearchHuggingFaceGgufSorted(query, "downloads", limit)
+}
+
+func SearchHuggingFaceGgufSorted(query string, sortBy string, limit int) ([]HfRepoSummary, error) {
 	if limit <= 0 || limit > 40 {
-		limit = 16
+		limit = 20
 	}
 	q := strings.TrimSpace(query)
-	apiUrl := fmt.Sprintf("https://huggingface.co/api/models?filter=gguf&sort=downloads&direction=-1&limit=%d", limit)
+	hfSort := "downloads"
+	switch strings.ToLower(strings.TrimSpace(sortBy)) {
+	case "likes":
+		hfSort = "likes"
+	case "recent", "lastmodified", "updated":
+		hfSort = "lastModified"
+	}
+	apiUrl := fmt.Sprintf("https://huggingface.co/api/models?filter=gguf&sort=%s&direction=-1&limit=%d", hfSort, limit)
 	if q != "" {
 		apiUrl += "&search=" + url.QueryEscape(q)
 	}
@@ -67,13 +104,14 @@ func SearchHuggingFaceGguf(query string, limit int) ([]HfRepoSummary, error) {
 		return nil, fmt.Errorf("Hugging Face Hub returned HTTP %d", resp.StatusCode)
 	}
 	var raw []struct {
-		ID           string `json:"id"`
-		ModelID      string `json:"modelId"`
-		Author       string `json:"author"`
-		Downloads    int64  `json:"downloads"`
-		Likes        int64  `json:"likes"`
-		PipelineTag  string `json:"pipeline_tag"`
-		LastModified string `json:"lastModified"`
+		ID           string   `json:"id"`
+		ModelID      string   `json:"modelId"`
+		Author       string   `json:"author"`
+		Downloads    int64    `json:"downloads"`
+		Likes        int64    `json:"likes"`
+		PipelineTag  string   `json:"pipeline_tag"`
+		LastModified string   `json:"lastModified"`
+		Tags         []string `json:"tags"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
 		return nil, err
@@ -98,9 +136,145 @@ func SearchHuggingFaceGguf(query string, limit int) ([]HfRepoSummary, error) {
 			Likes:        r.Likes,
 			PipelineTag:  r.PipelineTag,
 			LastModified: r.LastModified,
+			Tags:         r.Tags,
+			Capabilities: InferCapabilities(id, r.Tags, r.PipelineTag, ""),
 		})
 	}
 	return out, nil
+}
+
+// StripYamlFrontmatter removes leading --- ... --- YAML metadata from HF README.md files.
+func StripYamlFrontmatter(md string) string {
+	trimmed := strings.TrimSpace(md)
+	if !strings.HasPrefix(trimmed, "---") {
+		return trimmed
+	}
+	rest := trimmed[3:]
+	idx := strings.Index(rest, "\n---")
+	if idx < 0 {
+		return trimmed
+	}
+	return strings.TrimSpace(rest[idx+4:])
+}
+
+// InferCapabilities derives monochrome capability badges (VISION, TOOLS, REASONING, CODING, MOE).
+func InferCapabilities(repoID string, tags []string, pipelineTag string, readme string) []string {
+	blob := strings.ToLower(repoID + " " + pipelineTag + " " + strings.Join(tags, " "))
+	if len(readme) > 2000 {
+		blob += " " + strings.ToLower(readme[:2000])
+	} else {
+		blob += " " + strings.ToLower(readme)
+	}
+	var caps []string
+	has := func(kws ...string) bool {
+		for _, k := range kws {
+			if strings.Contains(blob, k) {
+				return true
+			}
+		}
+		return false
+	}
+	if has("vision", "image-text", "multimodal", "-vl-", "_vl_", "llava", "gemma-3", "gemma-4", "qwen2-vl", "qwen2.5-vl") {
+		caps = append(caps, "VISION")
+	}
+	if has("tool", "function-call", "function_call", "agentic") {
+		caps = append(caps, "TOOLS")
+	}
+	if has("reason", "thinking", "r1", "qwq", "deepseek-r1", "cot") {
+		caps = append(caps, "REASONING")
+	}
+	if has("coder", "code", "starcoder", "codellama", "devstral") {
+		caps = append(caps, "CODING")
+	}
+	if has("moe", "mixtral", "-a3b", "-a2b", "a22b", "experts") {
+		caps = append(caps, "MOE")
+	}
+	return caps
+}
+
+func FetchRepoDetails(repoID string) (HfRepoDetails, error) {
+	cleanRepo := strings.TrimSpace(repoID)
+	cleanRepo = strings.TrimPrefix(cleanRepo, "https://huggingface.co/")
+	cleanRepo = strings.TrimPrefix(cleanRepo, "http://huggingface.co/")
+	cleanRepo = strings.TrimPrefix(cleanRepo, "https://hf.co/")
+	cleanRepo = strings.TrimPrefix(cleanRepo, "hf.co/")
+	cleanRepo = strings.Trim(cleanRepo, "/")
+	parts := strings.Split(cleanRepo, "/")
+	if len(parts) < 2 || parts[0] == "" || parts[1] == "" {
+		return HfRepoDetails{}, fmt.Errorf("invalid Hugging Face repo %q (expected owner/repo)", repoID)
+	}
+	cleanRepo = parts[0] + "/" + parts[1]
+
+	repoCacheMu.Lock()
+	if cached, ok := repoCache[strings.ToLower(cleanRepo)]; ok && time.Since(cached.fetched) < 10*time.Minute {
+		repoCacheMu.Unlock()
+		return cached.details, nil
+	}
+	repoCacheMu.Unlock()
+
+	files, err := ListRepoGgufFiles(cleanRepo)
+	if err != nil {
+		return HfRepoDetails{}, err
+	}
+
+	details := HfRepoDetails{
+		ID:     cleanRepo,
+		Author: parts[0],
+		Files:  files,
+	}
+
+	client := &http.Client{Timeout: 10 * time.Second}
+	metaUrl := fmt.Sprintf("https://huggingface.co/api/models/%s/%s", url.PathEscape(parts[0]), url.PathEscape(parts[1]))
+	if req, err := http.NewRequest("GET", metaUrl, nil); err == nil {
+		req.Header.Set("User-Agent", "LlamaMesh/1.0")
+		if resp, err := client.Do(req); err == nil {
+			defer resp.Body.Close()
+			if resp.StatusCode == 200 {
+				var meta struct {
+					Downloads    int64    `json:"downloads"`
+					Likes        int64    `json:"likes"`
+					PipelineTag  string   `json:"pipeline_tag"`
+					LastModified string   `json:"lastModified"`
+					Tags         []string `json:"tags"`
+					Gguf         struct {
+						Architecture string `json:"architecture"`
+					} `json:"gguf"`
+				}
+				if json.NewDecoder(resp.Body).Decode(&meta) == nil {
+					details.Downloads = meta.Downloads
+					details.Likes = meta.Likes
+					details.PipelineTag = meta.PipelineTag
+					details.LastModified = meta.LastModified
+					details.Architecture = meta.Gguf.Architecture
+					details.Capabilities = InferCapabilities(cleanRepo, meta.Tags, meta.PipelineTag, "")
+				}
+			}
+		}
+	}
+
+	readmeUrl := fmt.Sprintf("https://huggingface.co/%s/%s/raw/main/README.md", url.PathEscape(parts[0]), url.PathEscape(parts[1]))
+	if req, err := http.NewRequest("GET", readmeUrl, nil); err == nil {
+		req.Header.Set("User-Agent", "LlamaMesh/1.0")
+		if resp, err := client.Do(req); err == nil {
+			defer resp.Body.Close()
+			if resp.StatusCode == 200 {
+				raw, _ := io.ReadAll(io.LimitReader(resp.Body, 12*1024))
+				cleanMd := StripYamlFrontmatter(string(raw))
+				if len(cleanMd) > 6000 {
+					cleanMd = cleanMd[:6000] + "\n\n... (truncated)"
+				}
+				details.Readme = cleanMd
+				if len(details.Capabilities) == 0 {
+					details.Capabilities = InferCapabilities(cleanRepo, nil, details.PipelineTag, cleanMd)
+				}
+			}
+		}
+	}
+
+	repoCacheMu.Lock()
+	repoCache[strings.ToLower(cleanRepo)] = cachedRepoDetails{details: details, fetched: time.Now()}
+	repoCacheMu.Unlock()
+	return details, nil
 }
 
 func ListRepoGgufFiles(repoID string) ([]HfGgufFile, error) {

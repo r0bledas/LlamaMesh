@@ -279,6 +279,64 @@
       box-sizing: border-box;
     }
     .topo-stat-inv { background: #ffffff; color: #000000; border-color: #ffffff; font-weight: 700; }
+
+    /* /raudesign 3-Column LM Studio-Style Models Hub */
+    .hub-shell {
+      display: grid;
+      grid-template-columns: 205px 330px 1fr;
+      gap: 10px;
+      min-height: 540px;
+    }
+    @media (max-width: 1080px) {
+      .hub-shell { grid-template-columns: 1fr; }
+    }
+    .hub-rail, .hub-list-col, .hub-detail-col {
+      background: #0a0a0a;
+      border: 1px solid #333333;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .hub-rail { padding: 12px; gap: 12px; }
+    .hub-rail-sec { display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid #1f1f1f; padding-bottom: 10px; }
+    .hub-rail-sec:last-child { border-bottom: 0; padding-bottom: 0; }
+    .hub-rail-title { font-size: 10px; color: var(--muted); font-weight: 700; letter-spacing: 0.6px; }
+    .hub-sort-btn {
+      width: 100%; text-align: left; justify-content: space-between;
+      background: #000; color: #aaa; border: 1px solid #2b2b2b;
+      padding: 6px 8px; font-family: var(--mono); font-size: 11px; cursor: pointer;
+      display: flex; align-items: center;
+    }
+    .hub-sort-btn:hover { border-color: #777; color: #fff; }
+    .hub-sort-btn.active { background: #ffffff; color: #000000; border-color: #ffffff; font-weight: 700; }
+    .hub-check { display: flex; align-items: center; gap: 7px; font-size: 11px; cursor: pointer; color: #ddd; }
+    .hub-list-head { padding: 10px; border-bottom: 1px solid #222; display: flex; gap: 6px; }
+    .hub-list-scroll { overflow-y: auto; max-height: 560px; display: flex; flex-direction: column; }
+    .hub-item {
+      padding: 10px 12px; border-bottom: 1px solid #1b1b1b; cursor: pointer;
+      display: flex; flex-direction: column; gap: 5px; background: #0a0a0a;
+    }
+    .hub-item:hover { background: #141414; }
+    .hub-item.active { background: #ffffff; color: #000000; }
+    .hub-item.active .hub-item-meta { color: #333333; }
+    .hub-item.active .hub-cap-tag { border-color: #000000; color: #000000; background: #ffffff; }
+    .hub-item-title { font-size: 12px; font-weight: 700; word-break: break-word; }
+    .hub-item-meta { font-size: 10px; color: #888888; display: flex; justify-content: space-between; gap: 6px; }
+    .hub-cap-row { display: flex; gap: 4px; flex-wrap: wrap; }
+    .hub-cap-tag {
+      min-width: 58px; text-align: center; padding: 1px 5px; font-size: 9px;
+      border: 1px solid #444444; color: #cccccc; background: #000000; box-sizing: border-box;
+    }
+    .hub-detail-col { padding: 14px; gap: 12px; overflow-y: auto; max-height: 615px; }
+    .hub-dl-box {
+      background: #000000; border: 1px solid #444444; padding: 10px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .hub-readme {
+      background: #050505; border: 1px solid #222222; padding: 12px;
+      font-size: 11px; line-height: 1.55; color: #cccccc;
+      white-space: pre-wrap; word-break: break-word; max-height: 310px; overflow-y: auto;
+    }
   </style>
 </head>
 <body>
@@ -475,50 +533,75 @@
 
     <!-- TAB: MODELS HUB -->
     <section id="tab-hub" class="hidden">
-      <div class="panel">
-        <div class="panel-head">
-          <span>HUGGING FACE GGUF HUB // LIVE SEARCH &amp; QUANTIZATION PICKER</span>
-          <button class="btn btn-sm" id="hfTrendingBtn" type="button">TOP TRENDING GGUF</button>
+      <div class="hub-shell">
+        <!-- Left Filter Rail (LM Studio style, monochrome /raudesign) -->
+        <aside class="hub-rail">
+          <div class="hub-rail-sec">
+            <div class="hub-rail-title">FORMAT</div>
+            <label class="hub-check"><input type="checkbox" checked disabled /> GGUF (llama.cpp)</label>
+          </div>
+          <div class="hub-rail-sec">
+            <div class="hub-rail-title">HARDWARE POOL</div>
+            <label class="hub-check"><input type="checkbox" id="hubFitOnlyChk" /> Fits Cluster Pool</label>
+            <div id="hubPoolCapLabel" style="font-size:10px;color:var(--muted);">Cluster pool: -- GB</div>
+          </div>
+          <div class="hub-rail-sec">
+            <div class="hub-rail-title">CAPABILITIES</div>
+            <label class="hub-check"><input type="checkbox" class="hubCapChk" value="VISION" /> Vision</label>
+            <label class="hub-check"><input type="checkbox" class="hubCapChk" value="TOOLS" /> Tool Use</label>
+            <label class="hub-check"><input type="checkbox" class="hubCapChk" value="REASONING" /> Reasoning</label>
+            <label class="hub-check"><input type="checkbox" class="hubCapChk" value="CODING" /> Coding</label>
+            <label class="hub-check"><input type="checkbox" class="hubCapChk" value="MOE" /> MoE</label>
+          </div>
+          <div class="hub-rail-sec">
+            <div class="hub-rail-title">SORT BY</div>
+            <button class="hub-sort-btn active" data-sort="downloads" type="button"><span>Most Downloads</span><span>&gt;</span></button>
+            <button class="hub-sort-btn" data-sort="likes" type="button"><span>Most Likes</span><span>&gt;</span></button>
+            <button class="hub-sort-btn" data-sort="recent" type="button"><span>Recently Updated</span><span>&gt;</span></button>
+          </div>
+          <div class="hub-rail-sec">
+            <div class="hub-rail-title">QUICK ACTIONS</div>
+            <button class="btn btn-sm" id="hfTrendingBtn" type="button" style="width:100%;">REFRESH TRENDING</button>
+            <button class="btn btn-invert btn-sm" id="linkExternalBtn" type="button" style="width:100%;">AUTO-LINK FOLDERS</button>
+          </div>
+        </aside>
+
+        <!-- Center Search & Repo Results List -->
+        <div class="hub-list-col">
+          <div class="hub-list-head">
+            <input id="hfSearchInp" class="input" style="flex:1;" placeholder="Search GGUF models by name or author...">
+            <button class="btn btn-invert btn-sm" id="hfSearchBtn" type="button">SEARCH</button>
+          </div>
+          <div class="hub-list-scroll" id="hfResultsGrid">
+            <div style="padding:14px;color:var(--muted);">Loading trending Hugging Face GGUF models...</div>
+          </div>
         </div>
-        <div class="panel-body">
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <input id="hfSearchInp" class="input" style="flex:1;" placeholder="Search Hugging Face GGUF models (qwen2.5, llama-3.2, gemma, deepseek, mistral)...">
-            <button class="btn btn-invert" id="hfSearchBtn" type="button">SEARCH HF HUB</button>
-          </div>
-          <div id="hfFilesPanel" class="panel hidden" style="border-color:#fff;margin-top:4px;">
-            <div class="panel-head">
-              <span id="hfFilesTitle">REPO QUANTIZATIONS</span>
-              <button class="btn btn-sm" id="hfCloseFilesBtn" type="button">CLOSE</button>
-            </div>
-            <div class="panel-body" id="hfFilesList"></div>
-          </div>
-          <div class="nodes-grid" id="hfResultsGrid">
-            <div style="color:var(--muted);">Search any model family above or click TOP TRENDING GGUF to browse live Hugging Face GGUF repositories with automatic Cluster RAM Fit badges.</div>
-          </div>
+
+        <!-- Right Detail Pane (Selected Model + Quant Dropdown + Fit + README) -->
+        <div class="hub-detail-col" id="hubDetailPane">
+          <div style="color:var(--muted);padding:16px;">Select any model from the center list to inspect GGUF quantizations, Cluster RAM Fit, estimated tok/s, and README.</div>
         </div>
       </div>
 
       <div class="panel">
         <div class="panel-head">
-          <span>ZERO-COPY EXISTING FOLDERS // LM STUDIO &amp; DOWNLOADS</span>
-          <button class="btn btn-invert btn-sm" id="linkExternalBtn" type="button">AUTO-LINK EXISTING FOLDERS</button>
+          <span>ZERO-COPY EXISTING FOLDERS // LM STUDIO, OLLAMA BLOBS &amp; DOWNLOADS</span>
         </div>
         <div class="panel-body">
-          <div style="color:var(--muted);">Already have GGUF files in LM Studio or Downloads? Link them in-place with zero file copying.</div>
           <div id="externalDirsBox" style="font-size:11px;"></div>
+          <div style="border-top:1px solid #222;padding-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+            <input id="customHfUrlInp" class="input" style="flex:1;" placeholder="Direct pull: owner/repo:Q4_K_M or any Hugging Face .gguf URL...">
+            <button class="btn btn-invert" id="pullCustomUrlBtn" type="button">PULL GGUF</button>
+          </div>
         </div>
       </div>
 
       <div class="panel">
         <div class="panel-head">
-          <span>CURATED STARTER GGUF PRESETS &amp; DIRECT URL / REPO PULL (RESUMABLE)</span>
+          <span>CURATED STARTER GGUF PRESETS</span>
         </div>
         <div class="panel-body">
           <div class="nodes-grid" id="presetsGrid"></div>
-          <div style="border-top:1px solid #222;padding-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
-            <input id="customHfUrlInp" class="input" style="flex:1;" placeholder="Paste owner/repo:Q4_K_M or any Hugging Face .gguf URL (blob or resolve links both work)...">
-            <button class="btn btn-invert" id="pullCustomUrlBtn" type="button">PULL GGUF</button>
-          </div>
         </div>
       </div>
     </section>
@@ -716,6 +799,7 @@
       ['dashboard','hub','chat','settings','doctor','logs'].forEach(t => {
         document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
       });
+      if (tab === 'hub' && !hubLoadedOnce) runHfSearch('');
       if (tab === 'doctor') runDoctor(false);
       if (tab === 'logs') refreshLogs();
     }
@@ -1086,71 +1170,182 @@
       window.pullModel(u);
     });
 
+    let hubResultsCache = [];
+    let hubSortMode = 'downloads';
+    let hubSelectedRepo = '';
+    let hubLoadedOnce = false;
+
+    function formatAge(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return '';
+      const days = Math.max(0, Math.floor((Date.now() - d.getTime()) / 86400000));
+      if (days === 0) return 'today';
+      if (days === 1) return '1d ago';
+      return `${days}d ago`;
+    }
+
+    function renderHubList() {
+      const grid = document.getElementById('hfResultsGrid');
+      const poolMb = (state && state.plan && state.plan.totalClusterMb) ? state.plan.totalClusterMb : 4096;
+      const capLbl = document.getElementById('hubPoolCapLabel');
+      if (capLbl) capLbl.textContent = `Cluster pool: ${(poolMb / 1024).toFixed(2)} GB`;
+
+      const checkedCaps = Array.from(document.querySelectorAll('.hubCapChk:checked')).map(el => el.value);
+      let list = hubResultsCache.slice();
+      if (checkedCaps.length > 0) {
+        list = list.filter(r => {
+          const rc = r.capabilities || [];
+          return checkedCaps.every(c => rc.includes(c));
+        });
+      }
+      if (list.length === 0) {
+        grid.innerHTML = '<div style="padding:14px;color:var(--muted);">No GGUF repositories matched your filters.</div>';
+        return;
+      }
+      grid.innerHTML = list.map(r => {
+        const active = r.id === hubSelectedRepo ? ' active' : '';
+        const shortName = r.id.includes('/') ? r.id.split('/').slice(1).join('/') : r.id;
+        const caps = (r.capabilities || []).map(c => `<span class="hub-cap-tag">${esc(c)}</span>`).join('');
+        return `
+          <div class="hub-item${active}" onclick="inspectHfRepo('${esc(r.id)}')">
+            <div class="hub-item-title">${esc(shortName)}</div>
+            <div class="hub-item-meta">
+              <span>${esc(r.author || '')}</span>
+              <span>${Number(r.downloads || 0).toLocaleString()} DL | ${r.likes || 0} LIKES${r.lastModified ? ' | ' + formatAge(r.lastModified) : ''}</span>
+            </div>
+            ${caps ? `<div class="hub-cap-row">${caps}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
     async function runHfSearch(q) {
       const grid = document.getElementById('hfResultsGrid');
-      grid.innerHTML = '<div>Querying Hugging Face GGUF Hub...</div>';
+      grid.innerHTML = '<div style="padding:14px;color:var(--muted);">Querying Hugging Face GGUF Hub...</div>';
       try {
-        const data = await api('/api/hf/search?q=' + encodeURIComponent(q || ''));
-        const list = data.results || [];
-        if (list.length === 0) {
-          grid.innerHTML = '<div style="color:var(--muted);">No GGUF repositories matched your query.</div>';
-          return;
+        const data = await api('/api/hf/search?q=' + encodeURIComponent(q || '') + '&sort=' + encodeURIComponent(hubSortMode));
+        hubResultsCache = data.results || [];
+        hubLoadedOnce = true;
+        renderHubList();
+        if (hubResultsCache.length > 0 && (!hubSelectedRepo || !hubResultsCache.some(x => x.id === hubSelectedRepo))) {
+          window.inspectHfRepo(hubResultsCache[0].id);
         }
-        grid.innerHTML = list.map(r => `
-          <div class="node-card">
-            <strong style="word-break:break-all;">${esc(r.id)}</strong>
-            <div class="kv-row"><span>DOWNLOADS / LIKES</span><strong>${Number(r.downloads || 0).toLocaleString()} / ${r.likes || 0}</strong></div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
-              <button class="btn btn-invert btn-sm" onclick="inspectHfRepo('${esc(r.id)}')">BROWSE QUANTS</button>
-              <button class="btn btn-sm" onclick="pullModel('${esc(r.id)}:Q4_K_M')">QUICK PULL Q4_K_M</button>
-            </div>
-          </div>
-        `).join('');
       } catch (e) {
-        grid.innerHTML = `<div style="color:var(--muted);">Search error: ${esc(e.message)}</div>`;
+        grid.innerHTML = `<div style="padding:14px;color:var(--muted);">Search error: ${esc(e.message)}</div>`;
       }
     }
 
     window.inspectHfRepo = async (repo) => {
-      const panel = document.getElementById('hfFilesPanel');
-      const box = document.getElementById('hfFilesList');
-      document.getElementById('hfFilesTitle').textContent = 'QUANTIZATIONS // ' + repo;
-      panel.classList.remove('hidden');
-      box.innerHTML = '<div>Fetching .gguf quantizations and sizes...</div>';
+      hubSelectedRepo = repo;
+      renderHubList();
+      const pane = document.getElementById('hubDetailPane');
+      pane.innerHTML = `<div style="color:var(--muted);padding:12px;">Loading ${esc(repo)} quantizations and README...</div>`;
       try {
-        const data = await api('/api/hf/files?repo=' + encodeURIComponent(repo));
-        const files = (data.files || []).filter(f => !f.isMmproj && !f.isSplitPart);
+        const d = await api('/api/hf/repo?repo=' + encodeURIComponent(repo));
         const poolMb = (state && state.plan && state.plan.totalClusterMb) ? state.plan.totalClusterMb : 4096;
-        if (files.length === 0) {
-          box.innerHTML = '<div style="color:var(--muted);">No single-file .gguf weights found in this repository.</div>';
-          return;
+        const fitOnly = document.getElementById('hubFitOnlyChk') && document.getElementById('hubFitOnlyChk').checked;
+        let files = (d.files || []).filter(f => !f.isMmproj && !f.isSplitPart);
+        if (fitOnly) {
+          files = files.filter(f => f.estimatedTotalMb <= poolMb);
         }
-        box.innerHTML = files.map(f => {
-          const pct = poolMb > 0 ? Math.round((f.estimatedTotalMb * 100) / poolMb) : 999;
-          const fits = f.estimatedTotalMb <= poolMb;
-          const tier = !fits ? `NEEDS +${f.estimatedTotalMb - poolMb} MB` : (pct <= 60 ? `PERFECT (${pct}%)` : (pct <= 85 ? `GOOD (${pct}%)` : `MARGINAL (${pct}%)`));
-          const badgeTxt = fits ? `${tier} // ${f.estimatedTotalMb} / ${poolMb} MB` : tier;
-          return `
-            <div class="kv-row" style="padding:6px 0;">
-              <div>
-                <strong>${esc(f.quantization)}</strong> <span style="color:var(--muted);">${esc(f.fileName)} (${f.sizeGb} GB)</span>
-              </div>
-              <div style="display:flex;gap:8px;align-items:center;">
-                <span class="badge ${fits ? 'badge-on' : 'badge-warn'}">${esc(badgeTxt)}</span>
-                <button class="btn btn-invert btn-sm" onclick="pullModel('${esc(f.downloadUrl)}')">PULL</button>
+        const caps = (d.capabilities || []).map(c => `<span class="hub-cap-tag">${esc(c)}</span>`).join('');
+        let bestIdx = 0;
+        let bestRank = -1;
+        files.forEach((f, idx) => {
+          if (f.estimatedTotalMb <= poolMb) {
+            const q = (f.quantization || '').toUpperCase();
+            let rank = 10;
+            if (q.includes('Q4_K_M')) rank = 100;
+            else if (q.includes('Q5_K_M')) rank = 90;
+            else if (q.includes('Q4')) rank = 80;
+            else if (q.includes('Q8')) rank = 70;
+            else if (q.includes('Q3')) rank = 50;
+            if (rank > bestRank) { bestRank = rank; bestIdx = idx; }
+          }
+        });
+
+        const optsHtml = files.length === 0
+          ? '<option value="">No matching single-file .gguf weights for current filter</option>'
+          : files.map((f, idx) => {
+              const pct = poolMb > 0 ? Math.round((f.estimatedTotalMb * 100) / poolMb) : 999;
+              const fits = f.estimatedTotalMb <= poolMb;
+              const tier = !fits ? `NEEDS +${f.estimatedTotalMb - poolMb} MB` : (pct <= 60 ? `PERFECT ${pct}%` : (pct <= 85 ? `GOOD ${pct}%` : `MARGINAL ${pct}%`));
+              const star = (idx === bestIdx && fits) ? ' [BEST]' : '';
+              return `<option value="${esc(f.downloadUrl)}" data-size="${f.sizeGb}" data-est="${f.estimatedTotalMb}" data-tier="${esc(tier)}" data-fits="${fits ? '1' : '0'}" ${idx === bestIdx ? 'selected' : ''}>GGUF  |  ${esc(f.quantization)}  |  ${f.sizeGb} GB  |  ${tier}${star}  --  ${esc(f.fileName)}</option>`;
+            }).join('');
+
+        const selF = files[bestIdx];
+        const selFits = selF && selF.estimatedTotalMb <= poolMb;
+        const selFitBadge = !selF
+          ? 'NO MATCHING QUANT'
+          : (selFits ? `CLUSTER FIT READY (${selF.estimatedTotalMb} / ${poolMb} MB)` : `EXCEEDS POOL BY +${selF.estimatedTotalMb - poolMb} MB`);
+
+        pane.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;border-bottom:1px solid #222;padding-bottom:10px;">
+            <div>
+              <div style="font-size:15px;font-weight:700;word-break:break-all;">${esc(d.id)}</div>
+              <div style="font-size:10px;color:var(--muted);margin-top:4px;">
+                ${Number(d.downloads || 0).toLocaleString()} DOWNLOADS &nbsp;|&nbsp; ${d.likes || 0} LIKES ${d.lastModified ? '&nbsp;|&nbsp; UPDATED ' + formatAge(d.lastModified).toUpperCase() : ''}
               </div>
             </div>
-          `;
-        }).join('');
+            <button class="btn btn-sm" onclick="navigator.clipboard && navigator.clipboard.writeText('${esc(d.id)}'); toast('COPIED REPO ID');" type="button">COPY ID</button>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <span class="badge badge-on">GGUF</span>
+            ${d.architecture ? `<span class="badge">ARCH: ${esc(d.architecture.toUpperCase())}</span>` : ''}
+            ${caps}
+          </div>
+          <div class="hub-dl-box">
+            <div style="font-size:10px;color:var(--muted);font-weight:700;">DOWNLOAD OPTIONS // CLUSTER POOL ${(poolMb / 1024).toFixed(2)} GB</div>
+            <select id="hubQuantSelect" class="select" style="width:100%;height:30px;">${optsHtml}</select>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="badge ${selFits ? 'badge-on' : 'badge-warn'}" id="hubFitBadge">${esc(selFitBadge)}</span>
+              <button class="btn btn-invert" id="hubDownloadSelBtn" type="button" ${selF ? '' : 'disabled'}>DOWNLOAD ${selF ? selF.sizeGb + ' GB' : ''}</button>
+            </div>
+          </div>
+          <div style="font-size:10px;color:var(--muted);font-weight:700;">README</div>
+          <div class="hub-readme">${esc(d.readme || 'No README.md available for this repository.')}</div>
+        `;
+
+        const qSel = document.getElementById('hubQuantSelect');
+        const dlBtn = document.getElementById('hubDownloadSelBtn');
+        const fitEl = document.getElementById('hubFitBadge');
+        if (qSel && dlBtn) {
+          qSel.addEventListener('change', () => {
+            const opt = qSel.options[qSel.selectedIndex];
+            if (!opt || !opt.value) return;
+            const sz = opt.dataset.size || '';
+            const est = parseInt(opt.dataset.est || '0', 10);
+            const fits = opt.dataset.fits === '1';
+            dlBtn.textContent = `DOWNLOAD ${sz} GB`;
+            fitEl.textContent = fits ? `CLUSTER FIT READY (${est} / ${poolMb} MB)` : `EXCEEDS POOL BY +${est - poolMb} MB`;
+            fitEl.className = 'badge ' + (fits ? 'badge-on' : 'badge-warn');
+          });
+          dlBtn.addEventListener('click', () => {
+            if (qSel.value) window.pullModel(qSel.value);
+          });
+        }
       } catch (e) {
-        box.innerHTML = `<div>Error: ${esc(e.message)}</div>`;
+        pane.innerHTML = `<div style="color:var(--muted);padding:12px;">Error loading ${esc(repo)}: ${esc(e.message)}</div>`;
       }
     };
 
     document.getElementById('hfSearchBtn').addEventListener('click', () => runHfSearch(document.getElementById('hfSearchInp').value));
     document.getElementById('hfSearchInp').addEventListener('keydown', (e) => { if (e.key === 'Enter') runHfSearch(e.target.value); });
-    document.getElementById('hfTrendingBtn').addEventListener('click', () => runHfSearch(''));
-    document.getElementById('hfCloseFilesBtn').addEventListener('click', () => document.getElementById('hfFilesPanel').classList.add('hidden'));
+    document.getElementById('hfTrendingBtn').addEventListener('click', () => { document.getElementById('hfSearchInp').value = ''; runHfSearch(''); });
+    document.querySelectorAll('.hub-sort-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.hub-sort-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        hubSortMode = btn.dataset.sort || 'downloads';
+        runHfSearch(document.getElementById('hfSearchInp').value);
+      });
+    });
+    document.querySelectorAll('.hubCapChk').forEach(chk => chk.addEventListener('change', renderHubList));
+    document.getElementById('hubFitOnlyChk').addEventListener('change', () => {
+      if (hubSelectedRepo) window.inspectHfRepo(hubSelectedRepo);
+    });
     async function triggerPreloadDepot(target) {
       try {
         dlMinimized = false;
@@ -1533,7 +1728,7 @@
       `);
 
       // Column 3: Worker Nodes
-      const wX = 812, wW = 280, wH = 92;
+      const wX = 824, wW = 272, wH = 92;
       if (workers.length === 0) {
         const wy = midY - wH / 2;
         parts.push(`
@@ -1558,13 +1753,13 @@
           const latTxt = (w.latencyMs != null && w.latencyMs >= 0) ? `${Number(w.latencyMs).toFixed(1)} ms` : '-- ms';
           const linkStroke = activeLink ? '#ffffff' : '#555555';
           const midX = (cX + cW + wX) / 2;
-          const pathD = `M ${cX + cW} ${midY} L ${midX - 36} ${midY} L ${midX - 36} ${wCenterY} L ${wX - 2} ${wCenterY}`;
+          const pathD = `M ${cX + cW} ${midY} L ${cX + cW + 18} ${midY} L ${cX + cW + 18} ${wCenterY} L ${wX - 2} ${wCenterY}`;
           const edgeLabel = activeLink ? `RPC ${latTxt} // ${slicePct.toFixed(1)}%` : `${w.rpcPortReachable ? 'READY' : 'IDLE'} // ${latTxt}`;
 
           parts.push(`
             <path d="${pathD}" fill="none" stroke="${linkStroke}" stroke-width="${activeLink ? '1.8' : '1.2'}" ${activeLink ? '' : 'stroke-dasharray="5,4"'} marker-end="url(#${activeLink ? 'arrowSolid' : 'arrowMuted'})"/>
-            <rect x="${midX - 26}" y="${wCenterY - 11}" width="112" height="20" fill="#000000" stroke="${linkStroke}" stroke-width="1"/>
-            <text x="${midX + 30}" y="${wCenterY + 3}" fill="${activeLink ? '#ffffff' : '#888888'}" font-size="9" font-weight="700" text-anchor="middle">${svgEsc(edgeLabel)}</text>
+            <rect x="${midX - 58}" y="${wCenterY - 11}" width="116" height="20" fill="#000000" stroke="${linkStroke}" stroke-width="1"/>
+            <text x="${midX}" y="${wCenterY + 3}" fill="${activeLink ? '#ffffff' : '#888888'}" font-size="9" font-weight="700" text-anchor="middle">${svgEsc(edgeLabel)}</text>
           `);
 
           const clickAttr = (!w.isRawRpcOnly && w.agentPort > 0)

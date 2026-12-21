@@ -123,12 +123,27 @@ func StartServer(mgr *runtime.Manager, bindAll bool) (string, error) {
 
 	mux.HandleFunc("/api/hf/search", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query().Get("q")
-		res, err := hub.SearchHuggingFaceGguf(q, 12)
+		sortBy := r.URL.Query().Get("sort")
+		res, err := hub.SearchHuggingFaceGgufSorted(q, sortBy, 24)
 		if err != nil {
 			writeJson(w, 502, map[string]string{"error": err.Error()})
 			return
 		}
 		writeJson(w, 200, map[string]any{"results": res})
+	})
+
+	mux.HandleFunc("/api/hf/repo", func(w http.ResponseWriter, r *http.Request) {
+		repo := r.URL.Query().Get("repo")
+		if repo == "" {
+			writeJson(w, 400, map[string]string{"error": "Missing repo query parameter (owner/repo)"})
+			return
+		}
+		details, err := hub.FetchRepoDetails(repo)
+		if err != nil {
+			writeJson(w, 502, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJson(w, 200, details)
 	})
 
 	mux.HandleFunc("/api/hf/files", func(w http.ResponseWriter, r *http.Request) {
