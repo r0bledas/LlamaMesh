@@ -2535,17 +2535,18 @@
       const box = document.getElementById('tsSlidersBox');
       const inp = document.getElementById('tsCustomInput');
       if (!box) return;
-      if (inp && document.activeElement !== inp) {
+      if (inp && document.activeElement !== inp && box.dataset.dirty !== '1') {
         inp.value = (settings && settings.customTensorSplit) ? settings.customTensorSplit : '';
       }
       const allocs = (plan && plan.allocations) ? plan.allocations : [];
       if (allocs.length < 2) {
         box.innerHTML = '<div style="font-size:11px;color:var(--muted);">Connect a worker (or switch to Force Distributed Mesh) to balance RPC slices.</div>';
         box.dataset.sig = 'single';
+        box.dataset.dirty = '';
         return;
       }
       const sig = allocs.map(a => `${a.name}:${a.splitPercent}`).join('|') + '|' + ((settings && settings.customTensorSplit) || '');
-      if (box.dataset.sig === sig || box.contains(document.activeElement)) return;
+      if (box.dataset.sig === sig || box.contains(document.activeElement) || box.dataset.dirty === '1') return;
       box.dataset.sig = sig;
 
       // Display Coordinator (local) at the top while keeping original allocIndex for llama.cpp -ts ordering
@@ -2556,6 +2557,7 @@
         const yl = y.a.endpoint === 'local' ? 0 : 1;
         return xl - yl || x.idx - y.idx;
       });
+      const maxPct = Math.max(1, 100 - (items.length - 1));
 
       box.innerHTML = items.map(({ a, idx }) => {
         let tip = '';
@@ -2567,11 +2569,12 @@
             ? `Worker: ${w.nodeName} | Endpoint: ${a.endpoint} | Platform: ${w.platformTag} | Latency: ${w.latencyMs >= 0 ? w.latencyMs + ' ms' : '--'} | RAM: ${a.contributedMb} MB`
             : `RPC Worker | Endpoint: ${a.endpoint} | RAM: ${a.contributedMb} MB`;
         }
+        const initVal = Math.max(1, Math.min(maxPct, Math.round(a.splitPercent || Math.round(100 / items.length))));
         return `
           <div style="display:flex;align-items:center;gap:8px;font-size:11px;padding:3px 0;border-bottom:1px solid #1b1b20;">
             <span class="lm-hover-info" style="min-width:140px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:default;" data-pop-title="${esc(a.name)}" data-pop-body="${esc(tip)}" data-pop-copy="${esc(a.endpoint === 'local' ? (loc.primaryIp || '127.0.0.1') : a.endpoint)}">${esc(a.name)}</span>
-            <input type="range" min="1" max="99" value="${Math.max(1, Math.min(99, Math.round(a.splitPercent || 50)))}" data-ts-idx="${idx}" style="flex:1;accent-color:#f4f4f5;" />
-            <strong style="min-width:44px;text-align:right;font-family:var(--mono);" id="tsPctVal${idx}">${Math.round(a.splitPercent || 0)}%</strong>
+            <input type="range" min="1" max="${maxPct}" value="${initVal}" data-ts-idx="${idx}" style="flex:1;accent-color:#f4f4f5;" />
+            <strong style="min-width:44px;text-align:right;font-family:var(--mono);" id="tsPctVal${idx}">${initVal}%</strong>
           </div>
         `;
       }).join('');
@@ -2579,25 +2582,53 @@
       const sliders = Array.from(box.querySelectorAll('input[type="range"]'));
       sliders.forEach(sl => {
         sl.addEventListener('input', () => {
-          // Build normalized weights in original allocs order so llama.cpp -ts matches --rpc endpoints
-          const rawByOrig = new Array(allocs.length).fill(1);
+          box.dataset.dirty = '1';
+          const v = Math.max(1, Math.min(maxPct, parseInt(sl.value, 10) || 1));
+          sl.value = String(v);
+
+          // Coupled zero-sum rebalance: adjust all other sliders proportionally so total is always 100%
+          const others = sliders.filter(x => x !== sl);
+          const remaining = 100 - v;
+          if (others.length === 1) {
+            others[0].value = String(remaining);
+          } else if (others.length > 1) {
+            const cur = others.map(x => Math.max(1, parseInt(x.value, 10) || 1));
+            const curSum = cur.reduce((a, b) => a + b, 0) || others.length;
+            const alloc = cur.map(val => Math.max(1, Math.floor((val / curSum) * remaining)));
+            let diff = remaining - alloc.reduce((a, b) => a + b, 0);
+            let k = 0;
+            while (diff > 0) {
+              alloc[k % alloc.length] += 1;
+              diff -= 1;
+              k += 1;
+            }
+            while (diff < 0) {
+              const idxDec = alloc.findIndex(val => val > 1);
+              if (idxDec < 0) break;
+              alloc[idxDec] -= 1;
+              diff += 1;
+            }
+            others.forEach((x, i) => { x.value = String(alloc[i]); });
+          }
+
+          // Update labels and -ts input in original allocs order so llama.cpp -ts matches --rpc endpoints
+          const pctsByOrig = new Array(allocs.length).fill(1);
           sliders.forEach(x => {
             const origIdx = parseInt(x.dataset.tsIdx, 10);
-            rawByOrig[origIdx] = parseInt(x.value, 10) || 1;
-          });
-          const sum = rawByOrig.reduce((a, b) => a + b, 0) || 1;
-          const pcts = rawByOrig.map(v => Math.max(1, Math.round((v * 100) / sum)));
-          pcts.forEach((p, origIdx) => {
+            const val = parseInt(x.value, 10) || 1;
+            pctsByOrig[origIdx] = val;
             const lbl = document.getElementById('tsPctVal' + origIdx);
-            if (lbl) lbl.textContent = p + '%';
+            if (lbl) lbl.textContent = val + '%';
           });
-          if (inp) inp.value = pcts.join(',');
+          if (inp) inp.value = pctsByOrig.join(',');
         });
       });
     }
 
     async function saveCustomTensorSplit(val) {
       if (!state) return;
+      const box = document.getElementById('tsSlidersBox');
+      if (box) { box.dataset.dirty = ''; box.dataset.sig = ''; }
       state.settings.customTensorSplit = (val || '').trim();
       await api('/api/settings', 'POST', state.settings);
       toast(state.settings.customTensorSplit ? `TENSOR SPLIT SET: ${state.settings.customTensorSplit}` : 'TENSOR SPLIT: AUTO (RAM)');
