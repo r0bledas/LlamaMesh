@@ -239,6 +239,46 @@
       padding: 6px 8px; border: 1px solid #262626; background: #000000; font-size: 11px;
     }
     .file-row:hover { border-color: #777777; }
+
+    /* /raudesign Topology Graph Panel */
+    .topo-wrap {
+      background: #000000;
+      border: 1px solid #262626;
+      width: 100%;
+      overflow-x: auto;
+    }
+    .topo-svg {
+      display: block;
+      width: 100%;
+      min-width: 720px;
+      height: auto;
+      font-family: "Consolas", "Courier New", monospace;
+    }
+    .topo-node-click { cursor: pointer; }
+    .topo-node-click:hover .topo-box { stroke: #ffffff; }
+    .topo-legend {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 10px;
+      color: var(--muted);
+      padding-top: 6px;
+      border-top: 1px solid #1f1f1f;
+    }
+    .topo-badge-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .topo-stat {
+      min-width: 96px;
+      text-align: center;
+      border: 1px solid #444444;
+      background: #000000;
+      color: #ffffff;
+      padding: 2px 7px;
+      font-size: 10px;
+      box-sizing: border-box;
+    }
+    .topo-stat-inv { background: #ffffff; color: #000000; border-color: #ffffff; font-weight: 700; }
   </style>
 </head>
 <body>
@@ -275,6 +315,28 @@
 
     <!-- TAB 1: CLUSTER DASHBOARD -->
     <section id="tab-dashboard">
+      <!-- Live Topology Graph Panel -->
+      <div class="panel">
+        <div class="panel-head">
+          <span>MESH TOPOLOGY // LIVE CLUSTER GRAPH</span>
+          <div class="topo-badge-row">
+            <span class="topo-stat" id="topoNodesStat">NODES: 1</span>
+            <span class="topo-stat" id="topoPoolStat">POOL: -- MB</span>
+            <span class="topo-stat" id="topoModeStat">LOCAL</span>
+            <button class="btn btn-sm" id="topoScanBtn" type="button">RESCAN</button>
+          </div>
+        </div>
+        <div class="panel-body" style="gap:8px;">
+          <div class="topo-wrap">
+            <svg id="topologySvg" class="topo-svg" viewBox="0 0 1120 260" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+          <div class="topo-legend">
+            <span id="topoSummaryLine">MODEL -&gt; COORDINATOR -&gt; RPC WORKERS // CLICK ANY WORKER NODE TO TOGGLE RPC</span>
+            <span>SOLID LINE: ACTIVE RPC TENSOR SPLIT &nbsp;|&nbsp; DASHED LINE: IDLE / LOCAL-ONLY</span>
+          </div>
+        </div>
+      </div>
+
       <div class="grid-2">
         <!-- Role A: Helper Machine (Worker) -->
         <div class="panel">
@@ -756,6 +818,7 @@
 
       // Workers grid
       const workers = state.workers || [];
+      renderTopologyGraph(state);
       document.getElementById('workersHeadTitle').textContent = `DISCOVERED MESH WORKERS (${workers.length})`;
       const wg = document.getElementById('workersGrid');
       if (workers.length === 0) {
@@ -1316,6 +1379,196 @@
     document.getElementById('clearChatBtn').addEventListener('click', () => {
       chatHistory = [];
       document.getElementById('chatMessages').innerHTML = '';
+    });
+
+    function svgEsc(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function truncTxt(s, maxLen) {
+      const str = String(s == null ? '' : s);
+      return str.length > maxLen ? str.slice(0, maxLen - 1) + '...' : str;
+    }
+
+    function renderTopologyGraph(state) {
+      const svg = document.getElementById('topologySvg');
+      if (!svg || !state) return;
+      const loc = state.localNode || {};
+      const plan = state.plan || {};
+      const workers = state.workers || [];
+      const allocs = plan.allocations || [];
+      const selModel = state.selectedModel || null;
+      const serving = !!state.coordinatorRunning;
+      const useMesh = plan.routingUsed === 'distributed-mesh';
+
+      const totalNodes = 1 + workers.length;
+      const nodesEl = document.getElementById('topoNodesStat');
+      const poolEl = document.getElementById('topoPoolStat');
+      const modeEl = document.getElementById('topoModeStat');
+      if (nodesEl) nodesEl.textContent = `NODES: ${totalNodes}`;
+      if (poolEl) poolEl.textContent = `POOL: ${plan.totalClusterMb || loc.safeRpcMemoryMb || 0} MB`;
+      if (modeEl) {
+        modeEl.textContent = useMesh ? 'DISTRIBUTED' : 'LOCAL';
+        modeEl.className = 'topo-stat' + (serving && useMesh ? ' topo-stat-inv' : '');
+      }
+
+      const sig = JSON.stringify({
+        serving, useMesh,
+        m: selModel ? selModel.fileName : '',
+        fit: plan.fitLevel, sc: plan.fitScore, tps: plan.estimatedTps, pct: plan.memUtilizationPct,
+        loc: [loc.nodeName, loc.primaryIp, loc.safeRpcMemoryMb, loc.gpuSummary, state.settings && state.settings.coordinatorPort],
+        allocs: allocs.map(a => [a.endpoint, a.contributedMb, a.splitPercent]),
+        w: workers.map(x => [x.nodeName, x.primaryIp, x.rpcPort, x.rpcPortReachable, x.safeRpcMemoryMb, Math.round((x.latencyMs || 0) * 2) / 2])
+      });
+      if (svg.dataset.sig === sig) return;
+      svg.dataset.sig = sig;
+
+      const W = 1120;
+      const rowH = 114;
+      const workerCount = Math.max(1, workers.length);
+      const H = Math.max(240, workerCount * rowH + 46);
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+
+      const midY = H / 2;
+      const coordAlloc = allocs.find(a => a.endpoint === 'local') || { contributedMb: loc.safeRpcMemoryMb || 0, splitPercent: 100 };
+      const parts = [];
+
+      parts.push(`
+        <defs>
+          <pattern id="topoGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+            <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#141414" stroke-width="1"/>
+          </pattern>
+          <marker id="arrowSolid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <polygon points="0,1 10,5 0,9" fill="#ffffff"/>
+          </marker>
+          <marker id="arrowMuted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <polygon points="0,1 10,5 0,9" fill="#555555"/>
+          </marker>
+        </defs>
+        <rect x="0" y="0" width="${W}" height="${H}" fill="#000000"/>
+        <rect x="0" y="0" width="${W}" height="${H}" fill="url(#topoGrid)"/>
+      `);
+
+      // Column 1: Active Model / API Client Node
+      const mX = 28, mW = 250, mH = 132, mY = midY - mH / 2;
+      const mName = selModel ? truncTxt(selModel.fileName, 26) : 'NO MODEL SELECTED';
+      const mSub = selModel ? `${selModel.sizeGb} GB  |  ${selModel.quantization}  |  ${selModel.architecture}` : 'Drop a .gguf into models/';
+      const fitTier = plan.fitLevel || (plan.fits ? 'READY' : 'TOO TIGHT');
+      const fitBadge = plan.fitScore ? `${fitTier} // ${plan.fitScore}/100` : fitTier;
+      const estLine = plan.estimatedTps ? `EST ~${plan.estimatedTps} TOK/S${plan.isMoE ? ' (MOE)' : ''}` : `REQ ${plan.requiredTotalMb || 0} MB`;
+      const mBorder = selModel ? '#888888' : '#333333';
+
+      parts.push(`
+        <g>
+          <rect x="${mX}" y="${mY}" width="${mW}" height="${mH}" fill="#080808" stroke="${mBorder}" stroke-width="1.2"/>
+          <rect x="${mX}" y="${mY}" width="${mW}" height="24" fill="#111111" stroke="${mBorder}" stroke-width="1"/>
+          <text x="${mX + 10}" y="${mY + 16}" fill="#888888" font-size="10" font-weight="700">GGUF MODEL // API</text>
+          <rect x="${mX + mW - 86}" y="${mY + 4}" width="78" height="16" fill="${plan.fits ? '#ffffff' : '#000000'}" stroke="#ffffff" stroke-width="1"/>
+          <text x="${mX + mW - 47}" y="${mY + 15}" fill="${plan.fits ? '#000000' : '#ffffff'}" font-size="9" font-weight="700" text-anchor="middle">${svgEsc(fitTier)}</text>
+          <text x="${mX + 10}" y="${mY + 48}" fill="#ffffff" font-size="11" font-weight="700">${svgEsc(mName)}</text>
+          <text x="${mX + 10}" y="${mY + 66}" fill="#888888" font-size="10">${svgEsc(truncTxt(mSub, 34))}</text>
+          <line x1="${mX + 10}" y1="${mY + 78}" x2="${mX + mW - 10}" y2="${mY + 78}" stroke="#222222" stroke-width="1"/>
+          <text x="${mX + 10}" y="${mY + 96}" fill="#ffffff" font-size="10">${svgEsc(fitBadge)}</text>
+          <text x="${mX + 10}" y="${mY + 114}" fill="#888888" font-size="10">${svgEsc(estLine)}</text>
+        </g>
+      `);
+
+      // Column 2: Coordinator Hub Node
+      const cX = 384, cW = 290, cH = 148, cY = midY - cH / 2;
+      const cPort = state.settings ? state.settings.coordinatorPort : 8080;
+      const cBorder = serving ? '#ffffff' : '#666666';
+      const cPct = Math.min(100, Math.max(0, coordAlloc.splitPercent || 0));
+      const cBarW = Math.round(((cW - 20) * cPct) / 100);
+
+      // Edge: Model -> Coordinator
+      const e1X1 = mX + mW, e1X2 = cX - 2;
+      parts.push(`
+        <line x1="${e1X1}" y1="${midY}" x2="${e1X2}" y2="${midY}" stroke="${serving ? '#ffffff' : '#555555'}" stroke-width="1.5" ${serving ? '' : 'stroke-dasharray="5,4"'} marker-end="url(#${serving ? 'arrowSolid' : 'arrowMuted'})"/>
+        <rect x="${(e1X1 + e1X2) / 2 - 42}" y="${midY - 11}" width="84" height="20" fill="#000000" stroke="${serving ? '#ffffff' : '#444444'}" stroke-width="1"/>
+        <text x="${(e1X1 + e1X2) / 2}" y="${midY + 3}" fill="${serving ? '#ffffff' : '#888888'}" font-size="9" font-weight="700" text-anchor="middle">${serving ? 'SERVING :' + cPort : 'IDLE :' + cPort}</text>
+      `);
+
+      parts.push(`
+        <g>
+          <rect x="${cX - 3}" y="${cY - 3}" width="${cW + 6}" height="${cH + 6}" fill="none" stroke="${serving ? '#444444' : '#1f1f1f'}" stroke-width="1"/>
+          <rect x="${cX}" y="${cY}" width="${cW}" height="${cH}" fill="#0a0a0a" stroke="${cBorder}" stroke-width="${serving ? '2' : '1.2'}"/>
+          <rect x="${cX}" y="${cY}" width="${cW}" height="24" fill="${serving ? '#ffffff' : '#141414'}" stroke="${cBorder}" stroke-width="1"/>
+          <text x="${cX + 10}" y="${cY + 16}" fill="${serving ? '#000000' : '#ffffff'}" font-size="10" font-weight="700">COORDINATOR // HUB</text>
+          <text x="${cX + cW - 10}" y="${cY + 16}" fill="${serving ? '#000000' : '#888888'}" font-size="10" font-weight="700" text-anchor="end">${serving ? 'ONLINE' : 'STANDBY'}</text>
+          <text x="${cX + 10}" y="${cY + 48}" fill="#ffffff" font-size="13" font-weight="700">${svgEsc(truncTxt(loc.nodeName || 'LOCAL', 22))}</text>
+          <text x="${cX + 10}" y="${cY + 66}" fill="#888888" font-size="10">${svgEsc(loc.primaryIp || '127.0.0.1')}  |  ${svgEsc(truncTxt(loc.gpuSummary || 'CPU', 22))}</text>
+          <text x="${cX + 10}" y="${cY + 86}" fill="#888888" font-size="10">LOCAL TENSOR SLICE</text>
+          <text x="${cX + cW - 10}" y="${cY + 86}" fill="#ffffff" font-size="10" font-weight="700" text-anchor="end">${coordAlloc.contributedMb || 0} MB (${cPct.toFixed(1)}%)</text>
+          <rect x="${cX + 10}" y="${cY + 95}" width="${cW - 20}" height="8" fill="#000000" stroke="#444444" stroke-width="1"/>
+          <rect x="${cX + 10}" y="${cY + 95}" width="${cBarW}" height="8" fill="#ffffff"/>
+          <text x="${cX + 10}" y="${cY + 124}" fill="#888888" font-size="10">POOL: ${plan.totalClusterMb || 0} MB  |  USED: ${(plan.memUtilizationPct || 0).toFixed(1)}%</text>
+          <text x="${cX + 10}" y="${cY + 139}" fill="#666666" font-size="9">OPENAI API: http://${svgEsc(loc.primaryIp || '127.0.0.1')}:${cPort}/v1</text>
+        </g>
+      `);
+
+      // Column 3: Worker Nodes
+      const wX = 812, wW = 280, wH = 92;
+      if (workers.length === 0) {
+        const wy = midY - wH / 2;
+        parts.push(`
+          <line x1="${cX + cW}" y1="${midY}" x2="${wX - 2}" y2="${midY}" stroke="#333333" stroke-width="1.2" stroke-dasharray="4,4" marker-end="url(#arrowMuted)"/>
+          <rect x="${wX}" y="${wy}" width="${wW}" height="${wH}" fill="#050505" stroke="#333333" stroke-width="1" stroke-dasharray="5,4"/>
+          <text x="${wX + wW / 2}" y="${wy + 38}" fill="#666666" font-size="11" font-weight="700" text-anchor="middle">NO REMOTE WORKERS</text>
+          <text x="${wX + wW / 2}" y="${wy + 58}" fill="#555555" font-size="10" text-anchor="middle">Run "llamamesh join" on a 2nd PC</text>
+          <text x="${wX + wW / 2}" y="${wy + 74}" fill="#444444" font-size="9" text-anchor="middle">Auto-discovers via LAN / Tailscale</text>
+        `);
+      } else {
+        const totalStackH = workers.length * wH + (workers.length - 1) * 18;
+        const startY = Math.max(20, (H - totalStackH) / 2);
+        workers.forEach((w, idx) => {
+          const wy = startY + idx * (wH + 18);
+          const wCenterY = wy + wH / 2;
+          const ep = `${w.primaryIp || w.tailscaleIp}:${w.rpcPort}`;
+          const alloc = allocs.find(a => a.endpoint === ep);
+          const activeLink = !!(useMesh && w.rpcPortReachable && alloc);
+          const slicePct = alloc ? alloc.splitPercent : 0;
+          const sliceMb = alloc ? alloc.contributedMb : (w.safeRpcMemoryMb || 0);
+          const wBarW = Math.round(((wW - 20) * Math.min(100, slicePct)) / 100);
+          const latTxt = (w.latencyMs != null && w.latencyMs >= 0) ? `${Number(w.latencyMs).toFixed(1)} ms` : '-- ms';
+          const linkStroke = activeLink ? '#ffffff' : '#555555';
+          const midX = (cX + cW + wX) / 2;
+          const pathD = `M ${cX + cW} ${midY} L ${midX - 36} ${midY} L ${midX - 36} ${wCenterY} L ${wX - 2} ${wCenterY}`;
+          const edgeLabel = activeLink ? `RPC ${latTxt} // ${slicePct.toFixed(1)}%` : `${w.rpcPortReachable ? 'READY' : 'IDLE'} // ${latTxt}`;
+
+          parts.push(`
+            <path d="${pathD}" fill="none" stroke="${linkStroke}" stroke-width="${activeLink ? '1.8' : '1.2'}" ${activeLink ? '' : 'stroke-dasharray="5,4"'} marker-end="url(#${activeLink ? 'arrowSolid' : 'arrowMuted'})"/>
+            <rect x="${midX - 26}" y="${wCenterY - 11}" width="112" height="20" fill="#000000" stroke="${linkStroke}" stroke-width="1"/>
+            <text x="${midX + 30}" y="${wCenterY + 3}" fill="${activeLink ? '#ffffff' : '#888888'}" font-size="9" font-weight="700" text-anchor="middle">${svgEsc(edgeLabel)}</text>
+          `);
+
+          const clickAttr = (!w.isRawRpcOnly && w.agentPort > 0)
+            ? `class="topo-node-click" onclick="remoteWorker('${esc(w.primaryIp)}', ${w.agentPort}, ${!w.rpcPortReachable})"`
+            : '';
+
+          parts.push(`
+            <g ${clickAttr}>
+              <rect class="topo-box" x="${wX}" y="${wy}" width="${wW}" height="${wH}" fill="#0a0a0a" stroke="${activeLink ? '#ffffff' : '#555555'}" stroke-width="${activeLink ? '1.6' : '1'}" ${activeLink ? '' : 'stroke-dasharray="4,3"'}/>
+              <rect x="${wX}" y="${wy}" width="${wW}" height="22" fill="${w.rpcPortReachable ? '#181818' : '#0f0f0f'}" stroke="${activeLink ? '#ffffff' : '#444444'}" stroke-width="1"/>
+              <text x="${wX + 10}" y="${wy + 15}" fill="#ffffff" font-size="11" font-weight="700">${svgEsc(truncTxt(w.nodeName, 18))}</text>
+              <rect x="${wX + wW - 76}" y="${wy + 3}" width="68" height="16" fill="${w.rpcPortReachable ? '#ffffff' : '#000000'}" stroke="#ffffff" stroke-width="1"/>
+              <text x="${wX + wW - 42}" y="${wy + 14}" fill="${w.rpcPortReachable ? '#000000' : '#ffffff'}" font-size="9" font-weight="700" text-anchor="middle">${w.rpcPortReachable ? 'RPC READY' : 'IDLE'}</text>
+              <text x="${wX + 10}" y="${wy + 40}" fill="#888888" font-size="10">${svgEsc(ep)}  |  ${svgEsc(w.platformTag || 'node')}</text>
+              <text x="${wX + 10}" y="${wy + 58}" fill="#888888" font-size="10">TENSOR SLICE</text>
+              <text x="${wX + wW - 10}" y="${wy + 58}" fill="#ffffff" font-size="10" font-weight="700" text-anchor="end">${sliceMb} MB (${slicePct.toFixed(1)}%)</text>
+              <rect x="${wX + 10}" y="${wy + 66}" width="${wW - 20}" height="7" fill="#000000" stroke="#444444" stroke-width="1"/>
+              <rect x="${wX + 10}" y="${wy + 66}" width="${wBarW}" height="7" fill="${activeLink ? '#ffffff' : '#555555'}"/>
+              <text x="${wX + 10}" y="${wy + 85}" fill="#666666" font-size="9">LATENCY: ${svgEsc(latTxt)}  |  CLICK TO ${w.rpcPortReachable ? 'STOP' : 'START'} RPC</text>
+            </g>
+          `);
+        });
+      }
+
+      svg.innerHTML = parts.join('');
+    }
+
+    document.getElementById('topoScanBtn').addEventListener('click', () => {
+      document.getElementById('scanBtn').click();
     });
 
     pollStatus();
