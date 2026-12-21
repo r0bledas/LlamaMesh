@@ -4,6 +4,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private var backendProcess: Process?
     private let webURL = URL(string: "http://127.0.0.1:5050")!
+    private var isQuitting = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -16,6 +17,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let openItem = NSMenuItem(title: "Open Web Studio", action: #selector(openStudio), keyEquivalent: "o")
         openItem.target = self
         menu.addItem(openItem)
+
+        let updateItem = NSMenuItem(title: "Update from GitHub...", action: #selector(updateFromGitHub), keyEquivalent: "u")
+        updateItem.target = self
+        menu.addItem(updateItem)
 
         menu.addItem(NSMenuItem.separator())
 
@@ -50,6 +55,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         proc.currentDirectoryURL = macosDir
         proc.standardOutput = FileHandle.nullDevice
         proc.standardError = FileHandle.nullDevice
+        proc.terminationHandler = { _ in
+            // If backend exited cleanly (e.g. triggered self-update), exit the menubar wrapper too so the relaunched .app takes over cleanly.
+            DispatchQueue.main.async {
+                if !self.isQuitting {
+                    NSApplication.shared.terminate(nil)
+                }
+            }
+        }
         do {
             try proc.run()
             backendProcess = proc
@@ -62,7 +75,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSWorkspace.shared.open(webURL)
     }
 
+    @objc private func updateFromGitHub() {
+        guard let url = URL(string: "http://127.0.0.1:5050/api/update/apply") else { return }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = 180
+        URLSession.shared.dataTask(with: req) { _, _, _ in }.resume()
+    }
+
     @objc private func quitApp() {
+        isQuitting = true
         if let proc = backendProcess, proc.isRunning {
             proc.terminate()
             proc.waitUntilExit()
@@ -71,6 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        isQuitting = true
         if let proc = backendProcess, proc.isRunning {
             proc.terminate()
         }

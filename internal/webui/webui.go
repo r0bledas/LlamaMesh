@@ -9,6 +9,7 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/r0bledas/LlamaMesh/internal/binaries"
@@ -318,6 +319,39 @@ func StartServer(mgr *runtime.Manager, bindAll bool) (string, error) {
 			"reply": parsed.Choices[0].Message.Content,
 			"tps":   tps,
 		})
+	})
+
+	mux.HandleFunc("/api/update/check", func(w http.ResponseWriter, r *http.Request) {
+		force := r.URL.Query().Get("force") == "1"
+		st, err := binaries.CheckLlamaMeshUpdate(models.Version, force)
+		if err != nil {
+			writeJson(w, 502, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJson(w, 200, st)
+	})
+
+	mux.HandleFunc("/api/update/apply", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeJson(w, 405, map[string]string{"error": "POST required"})
+			return
+		}
+		st, err := binaries.ApplySelfUpdate(models.Version)
+		if err != nil {
+			writeJson(w, 500, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJson(w, 200, map[string]any{
+			"ok":            true,
+			"latestVersion": st.LatestVersion,
+			"relaunching":   true,
+			"message":       fmt.Sprintf("Updated to v%s -- relaunching LlamaMesh...", st.LatestVersion),
+		})
+		go func() {
+			time.Sleep(450 * time.Millisecond)
+			mgr.Shutdown()
+			os.Exit(0)
+		}()
 	})
 
 	host := "127.0.0.1"
