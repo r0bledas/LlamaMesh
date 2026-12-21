@@ -35,7 +35,9 @@ func ScanDirectories(dirs []string, includeMmproj bool) []models.GgufModelInfo {
 			if err != nil || d.IsDir() {
 				return nil
 			}
-			if !strings.HasSuffix(strings.ToLower(d.Name()), ".gguf") {
+			lowName := strings.ToLower(d.Name())
+			isOllamaBlob := strings.HasPrefix(lowName, "sha256-") && strings.EqualFold(filepath.Base(filepath.Dir(path)), "blobs")
+			if !strings.HasSuffix(lowName, ".gguf") && !isOllamaBlob {
 				return nil
 			}
 			abs, err := filepath.Abs(path)
@@ -219,6 +221,9 @@ func InspectFile(path string) (models.GgufModelInfo, bool) {
 	}
 	if gname, ok := kvStr["general.name"]; ok && gname != "" {
 		m.ModelName = gname
+		if strings.HasPrefix(strings.ToLower(m.FileName), "sha256-") {
+			m.FileName = gname + " (ollama blob)"
+		}
 	}
 	pfx := m.Architecture
 	if bc, ok := kvInt[pfx+".block_count"]; ok && bc > 0 {
@@ -229,6 +234,12 @@ func InspectFile(path string) (models.GgufModelInfo, bool) {
 	}
 	if el, ok := kvInt[pfx+".embedding_length"]; ok && el > 0 {
 		m.EmbeddingLength = el
+	}
+	if ec, ok := kvInt[pfx+".expert_count"]; ok && ec > 0 {
+		m.ExpertCount = ec
+	}
+	if eu, ok := kvInt[pfx+".expert_used_count"]; ok && eu > 0 {
+		m.ExpertUsedCount = eu
 	}
 	m.IsNonChat = m.IsMmproj || IsNonChatModel(m.Architecture, m.FileName)
 	return m, true
@@ -286,6 +297,8 @@ func BuildPlan(
 	plan.ComputeOverheadMb = overhead
 	plan.RequiredTotalMb = plan.WeightsMb + plan.KvCacheMb + plan.ComputeOverheadMb
 	plan.Fits = plan.TotalClusterMb >= plan.RequiredTotalMb
+	plan.IsMoE = model.ExpertCount > 1 && model.ExpertUsedCount > 0
+	plan.FitLevel, plan.MemUtilizationPct = ClassifyPoolFit(plan.RequiredTotalMb, plan.TotalClusterMb)
 
 	mode := strings.ToLower(strings.TrimSpace(s.RoutingMode))
 	if mode == "" {
@@ -309,6 +322,10 @@ func BuildPlan(
 			host := w.PrimaryIP
 			if host == "" {
 				host = w.TailscaleIP
+			}
+			if w.LatencyMs > 25.0 {
+				plan.Warnings = append(plan.Warnings,
+					fmt.Sprintf("High RPC link latency to %s (%.1f ms) -- Wi-Fi or relayed Tailscale can bottleneck token speed; prefer Ethernet if available.", w.NodeName, w.LatencyMs))
 			}
 			plan.Allocations = append(plan.Allocations, models.NodeAllocationSlice{
 				Name:          w.NodeName,
@@ -413,7 +430,117 @@ func BuildPlan(
 		}
 		plan.Suggestions = append(plan.Suggestions, "Run 'llamamesh join' on one more laptop on your LAN/Tailscale to pool extra RAM.")
 	}
+
+	plan.EstimatedTps = EstimateTokensPerSec(model, local, active, useMesh)
+	plan.FitScore = ComputeFitScore(plan.FitLevel, plan.MemUtilizationPct, plan.EstimatedTps, model.Quantization)
 	return plan
+}
+
+// ClassifyPoolFit returns an llmfit-inspired fit tier and pool utilization percentage.
+func ClassifyPoolFit(requiredMb, poolMb int64) (string, float64) {
+	if poolMb <= 0 {
+		return "TOO TIGHT", 999.0
+	}
+	pct := math.Round((float64(requiredMb)*1000.0)/float64(poolMb)) / 10.0
+	switch {
+	case pct <= 60.0:
+		return "PERFECT", pct
+	case pct <= 85.0:
+		return "GOOD", pct
+	case pct <= 100.0:
+		return "MARGINAL", pct
+	default:
+		return "TOO TIGHT", pct
+	}
+}
+
+// EstimateTokensPerSec computes a lightweight bandwidth-roofline tok/s estimate
+// inspired by llmfit, accounting for MoE active expert ratio and RPC overhead.
+func EstimateTokensPerSec(model *models.GgufModelInfo, local models.NodeTelemetry, activeWorkers []models.NodeTelemetry, useMesh bool) float64 {
+	if model == nil || model.SizeMb <= 0 {
+		return 0
+	}
+	activeSizeGb := float64(model.SizeMb) / 1024.0
+	if model.ExpertCount > 1 && model.ExpertUsedCount > 0 && model.ExpertUsedCount < model.ExpertCount {
+		// Approximate active weights per token: shared embeddings/attn (~15%) + active expert fraction.
+		activeFrac := 0.15 + 0.85*(float64(model.ExpertUsedCount)/float64(model.ExpertCount))
+		if activeFrac > 1.0 {
+			activeFrac = 1.0
+		}
+		activeSizeGb *= activeFrac
+	}
+	if activeSizeGb < 0.05 {
+		activeSizeGb = 0.05
+	}
+
+	// Conservative effective memory bandwidth in GB/s (DDR/iGPU vs discrete GPU).
+	bwGbps := 22.0
+	gpuLower := strings.ToLower(local.GpuSummary)
+	switch {
+	case strings.Contains(gpuLower, "rtx 4090"), strings.Contains(gpuLower, "rtx 5090"):
+		bwGbps = 800.0
+	case strings.Contains(gpuLower, "rtx 3090"), strings.Contains(gpuLower, "rtx 4080"), strings.Contains(gpuLower, "apple m3 max"), strings.Contains(gpuLower, "apple m4 max"):
+		bwGbps = 450.0
+	case strings.Contains(gpuLower, "rtx"), strings.Contains(gpuLower, "radeon rx"), strings.Contains(gpuLower, "apple m"):
+		bwGbps = 180.0
+	case strings.Contains(gpuLower, "gtx"), strings.Contains(gpuLower, "arc"):
+		bwGbps = 110.0
+	}
+
+	efficiency := 0.55
+	modeFactor := 0.55 // CPU / mixed default
+	if bwGbps >= 100.0 {
+		modeFactor = 0.90
+	}
+	if useMesh && len(activeWorkers) > 0 {
+		// Network RPC serialization penalty across nodes.
+		modeFactor *= 0.45
+	}
+
+	tps := (bwGbps / activeSizeGb) * efficiency * modeFactor
+	if tps > 250.0 {
+		tps = 250.0
+	}
+	return math.Round(tps*10.0) / 10.0
+}
+
+// ComputeFitScore produces a 0-100 composite score from fit tier, speed, and quant quality.
+func ComputeFitScore(fitLevel string, memPct float64, estTps float64, quant string) int {
+	if fitLevel == "TOO TIGHT" {
+		return 0
+	}
+	fitPts := 65.0
+	switch fitLevel {
+	case "PERFECT":
+		fitPts = 95.0
+	case "GOOD":
+		fitPts = 80.0
+	case "MARGINAL":
+		fitPts = 55.0
+	}
+	speedPts := math.Min(100.0, (estTps/25.0)*100.0)
+	quantPts := 75.0
+	q := strings.ToUpper(quant)
+	switch {
+	case strings.Contains(q, "F16"), strings.Contains(q, "BF16"), strings.Contains(q, "Q8"):
+		quantPts = 100.0
+	case strings.Contains(q, "Q6"), strings.Contains(q, "Q5"):
+		quantPts = 90.0
+	case strings.Contains(q, "Q4"):
+		quantPts = 82.0
+	case strings.Contains(q, "Q3"):
+		quantPts = 65.0
+	case strings.Contains(q, "Q2"), strings.Contains(q, "IQ2"), strings.Contains(q, "IQ1"):
+		quantPts = 45.0
+	}
+	score := int(math.Round(0.40*fitPts + 0.35*speedPts + 0.25*quantPts))
+	if score < 1 {
+		score = 1
+	}
+	if score > 100 {
+		score = 100
+	}
+	return score
 }
 
 func EstimateKvCacheMb(m models.GgufModelInfo, ctx int, ctk, ctv string) int64 {

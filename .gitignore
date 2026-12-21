@@ -1,12 +1,14 @@
 /dist/
 /releases/
+/references/
 desktop-windows/bin/
 desktop-windows/obj/
 settings.json
+*.pid
 logs/
 llama.cpp/
 models/*.gguf
 *.DS_Store
 *.pdb
-llamamesh
-llamamesh.exe
+/llamamesh
+/llamamesh.exe

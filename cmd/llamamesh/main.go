@@ -151,15 +151,34 @@ func main() {
 			}
 		}
 		fmt.Printf("GGUF QUANTIZATIONS IN %s (Your Cluster Pool: %d MB)\n", rest[0], poolMb)
-		for _, f := range files {
+		bestIdx := -1
+		bestScore := 0
+		for i, f := range files {
+			if f.IsMmproj || f.IsSplitPart || f.EstimatedMb > poolMb {
+				continue
+			}
+			level, pct := gguf.ClassifyPoolFit(f.EstimatedMb, poolMb)
+			estTps := gguf.EstimateTokensPerSec(&models.GgufModelInfo{SizeMb: f.SizeMb, Quantization: f.Quantization}, loc, nodes, len(nodes) > 0)
+			sc := gguf.ComputeFitScore(level, pct, estTps, f.Quantization)
+			if sc > bestScore {
+				bestScore = sc
+				bestIdx = i
+			}
+		}
+		for i, f := range files {
 			if f.IsMmproj || f.IsSplitPart {
 				continue
 			}
-			fit := "FITS POOL"
+			level, pct := gguf.ClassifyPoolFit(f.EstimatedMb, poolMb)
+			fit := fmt.Sprintf("%s (%.0f%%)", level, pct)
 			if f.EstimatedMb > poolMb {
 				fit = fmt.Sprintf("NEEDS +%d MB", f.EstimatedMb-poolMb)
 			}
-			fmt.Printf("  %-10s | %6.2f GB | %-16s | %s\n", f.Quantization, f.SizeGb, fit, f.FileName)
+			tag := ""
+			if i == bestIdx {
+				tag = " [BEST]"
+			}
+			fmt.Printf("  %-10s | %6.2f GB | %-18s | %s%s\n", f.Quantization, f.SizeGb, fit, f.FileName, tag)
 		}
 
 	case "stop":
@@ -211,6 +230,13 @@ func main() {
 		}
 
 	case "bench", "benchmark":
+		if pStr := flagValue(rest, "--port"); pStr != "" {
+			if p, err := strconv.Atoi(pStr); err == nil && p > 0 && p < 65536 {
+				s := mgr.GetSettings()
+				s.CoordinatorPort = p
+				_ = mgr.UpdateSettings(s)
+			}
+		}
 		res, err := mgr.RunBenchmark()
 		if err != nil {
 			fatalf("Benchmark failed: %v", err)
@@ -289,10 +315,15 @@ func main() {
 		fmt.Printf("  macOS/Linux Join : curl -fsSL http://%s:%d/depot/install.sh | sh\n", prim, s.AgentPort)
 
 	case "prompt":
-		if len(rest) == 0 {
-			fatalf("Usage: llamamesh prompt \"Your question here\"")
+		s := mgr.GetSettings()
+		promptText, portOverride, timeoutSec := parsePromptArgs(rest)
+		if promptText == "" {
+			fatalf("Usage: llamamesh prompt \"Your question here\" [--port 8080] [--timeout 90]")
 		}
-		runSinglePrompt(mgr.GetSettings(), strings.Join(rest, " "))
+		if portOverride > 0 {
+			s.CoordinatorPort = portOverride
+		}
+		runSinglePrompt(s, promptText, time.Duration(timeoutSec)*time.Second)
 
 	case "status":
 		if hasFlag(rest, "--json") {
@@ -397,6 +428,8 @@ func runJoinWorker(mgr *runtime.Manager, args []string) {
 	if err := mgr.StartWorker(true); err != nil {
 		fatalf("Worker failed: %v", err)
 	}
+	writePidFile(filepath.Join(models.PortableRoot(), "worker.pid"), os.Getpid())
+	defer removePidFile(filepath.Join(models.PortableRoot(), "worker.pid"))
 
 	prim, ts, _ := sysinfo.GetLocalIPv4s()
 	_, avail := sysinfo.GetMemoryMb()
@@ -482,6 +515,8 @@ func runUpCoordinator(mgr *runtime.Manager, args []string) {
 	if err := mgr.StartCoordinator(modelOverride); err != nil {
 		fatalf("Coordinator failed: %v", err)
 	}
+	writePidFile(filepath.Join(models.PortableRoot(), "coordinator.pid"), os.Getpid())
+	defer removePidFile(filepath.Join(models.PortableRoot(), "coordinator.pid"))
 	activeSettings := mgr.GetSettings()
 	url, _ := webui.StartServer(mgr, false)
 	prim, _, _ := sysinfo.GetLocalIPv4s()
@@ -539,7 +574,8 @@ func runPlan(mgr *runtime.Manager, args []string) {
 	fmt.Printf("CLUSTER MEMORY PLAN // %s (%.2f GB)\n", chosen.FileName, chosen.SizeGb)
 	fmt.Printf("  Required   : %d MB (Weights %d MB + KV %d MB + Overhead %d MB)\n",
 		plan.RequiredTotalMb, plan.WeightsMb, plan.KvCacheMb, plan.ComputeOverheadMb)
-	fmt.Printf("  Safe Pool  : %d MB (Fits: %v)\n", plan.TotalClusterMb, plan.Fits)
+	fmt.Printf("  Safe Pool  : %d MB (Fits: %v | %s %.1f%% | Score: %d/100 | Est: ~%.1f tok/s)\n",
+		plan.TotalClusterMb, plan.Fits, plan.FitLevel, plan.MemUtilizationPct, plan.FitScore, plan.EstimatedTps)
 	for _, a := range plan.Allocations {
 		fmt.Printf("  Slice      : %-26s | %-20s | %5d MB (%.1f%%)\n", a.Name, a.Endpoint, a.ContributedMb, a.SplitPercent)
 	}
@@ -552,31 +588,102 @@ func runPlan(mgr *runtime.Manager, args []string) {
 	}
 }
 
-func runSinglePrompt(s models.ClusterSettings, prompt string) {
+func parsePromptArgs(args []string) (prompt string, port int, timeoutSec int) {
+	timeoutSec = 90
+	var words []string
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if strings.EqualFold(a, "--port") && i+1 < len(args) {
+			if p, err := strconv.Atoi(args[i+1]); err == nil && p > 0 && p < 65536 {
+				port = p
+			}
+			i++
+			continue
+		}
+		if strings.EqualFold(a, "--timeout") && i+1 < len(args) {
+			if t, err := strconv.Atoi(args[i+1]); err == nil && t > 0 {
+				timeoutSec = t
+			}
+			i++
+			continue
+		}
+		words = append(words, a)
+	}
+	return strings.TrimSpace(strings.Join(words, " ")), port, timeoutSec
+}
+
+func sendPromptWithRetry(endpoint string, prompt string, temperature float64, maxWait time.Duration, pollInterval time.Duration, onWaiting func()) (string, time.Duration, error) {
+	if maxWait <= 0 {
+		maxWait = 90 * time.Second
+	}
+	if pollInterval <= 0 {
+		pollInterval = time.Second
+	}
 	payload, _ := json.Marshal(map[string]any{
 		"messages":    []map[string]string{{"role": "user", "content": prompt}},
-		"temperature": s.Inference.Temperature,
+		"temperature": temperature,
 	})
-	t0 := time.Now()
 	client := &http.Client{Timeout: 3 * time.Minute}
-	resp, err := client.Post(fmt.Sprintf("http://127.0.0.1:%d/v1/chat/completions", s.CoordinatorPort), "application/json", bytes.NewReader(payload))
+	deadline := time.Now().Add(maxWait)
+	dialDeadline := time.Now().Add(20 * time.Second)
+	if dialDeadline.After(deadline) {
+		dialDeadline = deadline
+	}
+	notified := false
+	for {
+		t0 := time.Now()
+		resp, err := client.Post(endpoint, "application/json", bytes.NewReader(payload))
+		if err != nil {
+			if time.Now().Before(dialDeadline) {
+				if !notified && onWaiting != nil {
+					notified = true
+					onWaiting()
+				}
+				time.Sleep(pollInterval)
+				continue
+			}
+			return "", 0, err
+		}
+		raw, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+
+		if resp.StatusCode == http.StatusServiceUnavailable &&
+			(strings.Contains(strings.ToLower(string(raw)), "loading model") || strings.Contains(strings.ToLower(string(raw)), "unavailable_error")) {
+			if time.Now().Before(deadline) {
+				if !notified && onWaiting != nil {
+					notified = true
+					onWaiting()
+				}
+				time.Sleep(pollInterval)
+				continue
+			}
+			return "", 0, fmt.Errorf("model still loading after %v: %s", maxWait, strings.TrimSpace(string(raw)))
+		}
+
+		var out struct {
+			Choices []struct {
+				Message struct {
+					Content string `json:"content"`
+				} `json:"message"`
+			} `json:"choices"`
+		}
+		if resp.StatusCode != http.StatusOK || json.Unmarshal(raw, &out) != nil || len(out.Choices) == 0 {
+			return "", 0, fmt.Errorf("unexpected response (HTTP %d): %s", resp.StatusCode, strings.TrimSpace(string(raw)))
+		}
+		return out.Choices[0].Message.Content, time.Since(t0), nil
+	}
+}
+
+func runSinglePrompt(s models.ClusterSettings, prompt string, maxWait time.Duration) {
+	endpoint := fmt.Sprintf("http://127.0.0.1:%d/v1/chat/completions", s.CoordinatorPort)
+	text, elapsed, err := sendPromptWithRetry(endpoint, prompt, s.Inference.Temperature, maxWait, time.Second, func() {
+		fmt.Fprintln(os.Stderr, "[LlamaMesh] Waiting for model to finish loading...")
+	})
 	if err != nil {
-		fatalf("Coordinator not reachable on 127.0.0.1:%d (%v)", s.CoordinatorPort, err)
+		fatalf("Prompt failed on 127.0.0.1:%d: %v", s.CoordinatorPort, err)
 	}
-	defer resp.Body.Close()
-	raw, _ := io.ReadAll(resp.Body)
-	var out struct {
-		Choices []struct {
-			Message struct {
-				Content string `json:"content"`
-			} `json:"message"`
-		} `json:"choices"`
-	}
-	if json.Unmarshal(raw, &out) != nil || len(out.Choices) == 0 {
-		fatalf("Unexpected response: %s", string(raw))
-	}
-	fmt.Println(out.Choices[0].Message.Content)
-	fmt.Printf("\n[Completed in %.2fs]\n", time.Since(t0).Seconds())
+	fmt.Println(text)
+	fmt.Printf("\n[Completed in %.2fs]\n", elapsed.Seconds())
 }
 
 func runWizard(mgr *runtime.Manager) {
@@ -731,7 +838,7 @@ func runWizard(mgr *runtime.Manager) {
 				p, _ := reader.ReadString('\n')
 				p = strings.TrimSpace(p)
 				if p != "" {
-					runSinglePrompt(s, p)
+					runSinglePrompt(s, p, 90*time.Second)
 					fmt.Println()
 				}
 			}
@@ -865,23 +972,100 @@ func spawnBackgroundDaemon(subcmd string, args []string, logName string) {
 	fmt.Printf("Started background LlamaMesh %s daemon (PID %d).\n  Log file : %s\n  Stop cmd : llamamesh stop\n", subcmd, cmd.Process.Pid, logPath)
 }
 
+func writePidFile(path string, pid int) {
+	_ = os.WriteFile(path, []byte(strconv.Itoa(pid)+"\n"), 0644)
+}
+
+func readPidFile(path string) int {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return 0
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(raw)))
+	if err != nil || pid <= 0 {
+		return 0
+	}
+	return pid
+}
+
+func removePidFile(path string) {
+	_ = os.Remove(path)
+}
+
 func runStopDaemons() {
 	myPid := os.Getpid()
+	root := models.PortableRoot()
+	var stopped []string
+
+	// 1. Kill tracked daemon PIDs first so wrappers cannot respawn child servers.
+	for _, name := range []string{"coordinator.pid", "worker.pid"} {
+		pPath := filepath.Join(root, name)
+		pid := readPidFile(pPath)
+		removePidFile(pPath)
+		if pid > 0 && pid != myPid {
+			if proc, err := os.FindProcess(pid); err == nil {
+				if err := proc.Kill(); err == nil {
+					stopped = append(stopped, fmt.Sprintf("Stopped %s (PID %d)", strings.TrimSuffix(name, ".pid"), pid))
+				}
+			}
+		}
+	}
+
 	if goruntime.GOOS == "windows" {
-		ps := fmt.Sprintf(`Get-Process -Name llamamesh,ggml-rpc-server,rpc-server,llama-server -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne %d } | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue; Write-Output ("Stopped " + $_.ProcessName + " (PID " + $_.Id + ")") }`, myPid)
+		// Kill any llamamesh* CLI/daemon binaries first (handles release names like llamamesh-v1.0.6-windows-amd64.exe),
+		// excluding this process and the desktop launcher, then kill llama.cpp child processes.
+		ps := fmt.Sprintf(`
+$me = %d
+$daemons = Get-Process -Name 'llamamesh*' -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $me -and $_.ProcessName -notlike '*Desktop*' }
+foreach ($p in $daemons) {
+  Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+  Write-Output ("Stopped " + $p.ProcessName + " (PID " + $p.Id + ")")
+}
+if ($daemons) { Start-Sleep -Milliseconds 250 }
+$children = Get-Process -Name ggml-rpc-server,rpc-server,llama-server -ErrorAction SilentlyContinue
+foreach ($c in $children) {
+  Stop-Process -Id $c.Id -Force -ErrorAction SilentlyContinue
+  Write-Output ("Stopped " + $c.ProcessName + " (PID " + $c.Id + ")")
+}
+`, myPid)
 		out, _ := exec.Command("powershell", "-NoProfile", "-Command", ps).CombinedOutput()
-		txt := strings.TrimSpace(string(out))
-		if txt == "" {
+		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+			line = strings.TrimSpace(line)
+			if line != "" {
+				stopped = append(stopped, line)
+			}
+		}
+		if len(stopped) == 0 {
 			fmt.Println("No running LlamaMesh background processes found.")
 		} else {
-			fmt.Println(txt)
+			for _, line := range stopped {
+				fmt.Println(line)
+			}
 		}
 		return
 	}
+
+	// Unix/macOS: stop sibling llamamesh daemons first, then llama.cpp child processes.
+	out, _ := exec.Command("pgrep", "-f", "llamamesh.*(up|join|worker|serve)").Output()
+	for _, tok := range strings.Fields(string(out)) {
+		if pid, err := strconv.Atoi(tok); err == nil && pid > 0 && pid != myPid {
+			if proc, err := os.FindProcess(pid); err == nil {
+				if proc.Kill() == nil {
+					stopped = append(stopped, fmt.Sprintf("Stopped llamamesh daemon (PID %d)", pid))
+				}
+			}
+		}
+	}
+	time.Sleep(200 * time.Millisecond)
 	for _, name := range []string{"ggml-rpc-server", "rpc-server", "llama-server"} {
 		_ = exec.Command("pkill", "-f", name).Run()
 	}
-	fmt.Println("Stopped LlamaMesh worker/coordinator child processes.")
+	if len(stopped) > 0 {
+		for _, line := range stopped {
+			fmt.Println(line)
+		}
+	}
+	fmt.Println("Stopped LlamaMesh worker/coordinator processes.")
 }
 
 func isInteractiveStdin() bool {

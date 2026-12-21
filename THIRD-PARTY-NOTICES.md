@@ -11,3 +11,7 @@ LlamaMesh orchestrates and interacts with open-source components distributed und
 
 3. **.NET Runtime & Windows Forms** (Windows Desktop Launcher) — https://github.com/dotnet/winforms
    Copyright (c) .NET Foundation and Contributors. Licensed under the MIT License.
+
+4. **llmfit** (Hardware/Model Fit Reference) — https://github.com/AlexsJones/llmfit
+   Copyright (c) Alex Jones and contributors. Licensed under the MIT License.
+   Model fit tiering and MoE/bandwidth estimation concepts in LlamaMesh draw inspiration from `llmfit`.

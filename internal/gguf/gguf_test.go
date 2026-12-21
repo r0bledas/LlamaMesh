@@ -105,3 +105,63 @@ func TestNonChatEmbeddingDeprioritized(t *testing.T) {
 		t.Fatalf("expected chat model sorted first in catalog, got %s", scanned[0].FileName)
 	}
 }
+
+func TestClassifyPoolFitAndMoEEstimate(t *testing.T) {
+	if lvl, _ := ClassifyPoolFit(5000, 10000); lvl != "PERFECT" {
+		t.Fatalf("expected PERFECT, got %s", lvl)
+	}
+	if lvl, _ := ClassifyPoolFit(7500, 10000); lvl != "GOOD" {
+		t.Fatalf("expected GOOD, got %s", lvl)
+	}
+	if lvl, _ := ClassifyPoolFit(9500, 10000); lvl != "MARGINAL" {
+		t.Fatalf("expected MARGINAL, got %s", lvl)
+	}
+	if lvl, _ := ClassifyPoolFit(11000, 10000); lvl != "TOO TIGHT" {
+		t.Fatalf("expected TOO TIGHT, got %s", lvl)
+	}
+
+	local := models.NodeTelemetry{NodeName: "T450", GpuSummary: "CPU (amd64)"}
+	dense := &models.GgufModelInfo{SizeMb: 20480, Quantization: "Q4_K_M"}
+	moe := &models.GgufModelInfo{SizeMb: 20480, Quantization: "Q4_K_M", ExpertCount: 64, ExpertUsedCount: 8}
+	denseTps := EstimateTokensPerSec(dense, local, nil, false)
+	moeTps := EstimateTokensPerSec(moe, local, nil, false)
+	if moeTps <= denseTps {
+		t.Fatalf("expected MoE tok/s (%.1f) > dense tok/s (%.1f) for same weight size", moeTps, denseTps)
+	}
+	if ComputeFitScore("TOO TIGHT", 120, 5, "Q4_K_M") != 0 {
+		t.Fatal("expected TOO TIGHT fit score to be 0")
+	}
+}
+
+func TestOllamaBlobZeroCopyScanAndLatencyWarning(t *testing.T) {
+	blobsDir := filepath.Join(t.TempDir(), "blobs")
+	if err := os.MkdirAll(blobsDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	_ = writeSyntheticGguf(t, blobsDir, "sha256-abcdef1234567890", "qwen2", 24, 8192)
+	_ = os.WriteFile(filepath.Join(blobsDir, "sha256-notagguf"), []byte("hello world not a gguf file at all"), 0644)
+
+	scanned := ScanDirectory(blobsDir, false)
+	if len(scanned) != 1 {
+		t.Fatalf("expected 1 valid GGUF Ollama blob, got %d", len(scanned))
+	}
+
+	s := models.DefaultSettings()
+	s.RoutingMode = "always-mesh"
+	local := models.NodeTelemetry{NodeName: "T450", SafeRpcMemoryMb: 5500}
+	workers := []models.NodeTelemetry{
+		{NodeName: "T470", PrimaryIP: "192.168.1.2", RpcPort: 50052, SafeRpcMemoryMb: 3800, RpcRunning: true, LatencyMs: 42.5},
+	}
+	m := &models.GgufModelInfo{FilePath: "test.gguf", SizeMb: 500, BlockCount: 24, EmbeddingLength: 1024}
+	plan := BuildPlan(m, &s, local, workers, "llama-server")
+	foundWarn := false
+	for _, w := range plan.Warnings {
+		if strings.Contains(w, "High RPC link latency") {
+			foundWarn = true
+			break
+		}
+	}
+	if !foundWarn {
+		t.Fatalf("expected high latency warning for 42.5ms worker, got warnings=%v", plan.Warnings)
+	}
+}

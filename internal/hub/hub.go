@@ -409,7 +409,7 @@ func DownloadGguf(idOrUrl string, destDir string, onProgress func(stage string, 
 	return finalPath, nil
 }
 
-// DiscoverExternalModelDirs locates existing zero-copy GGUF folders (LM Studio, Ollama/Downloads, eLlama)
+// DiscoverExternalModelDirs locates existing zero-copy GGUF folders (LM Studio, Ollama blobs, Downloads, eLlama)
 func DiscoverExternalModelDirs() []string {
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
@@ -418,22 +418,46 @@ func DiscoverExternalModelDirs() []string {
 	candidates := []string{
 		filepath.Join(home, ".lmstudio", "models"),
 		filepath.Join(home, ".cache", "lm-studio", "models"),
+		filepath.Join(home, ".ollama", "models", "blobs"),
 		filepath.Join(home, "Downloads"),
 		filepath.Join(home, "Documents", "models"),
 		`F:\llms`,
 		`D:\llms`,
 	}
+	if ollamaDir := strings.TrimSpace(os.Getenv("OLLAMA_MODELS")); ollamaDir != "" {
+		candidates = append(candidates, filepath.Join(ollamaDir, "blobs"))
+	}
 	var found []string
+	seen := map[string]bool{}
 	for _, dir := range candidates {
-		st, err := os.Stat(dir)
+		clean := filepath.Clean(dir)
+		key := strings.ToLower(clean)
+		if seen[key] {
+			continue
+		}
+		st, err := os.Stat(clean)
 		if err != nil || !st.IsDir() {
 			continue
 		}
-		if hasAnyGguf(dir, 3) {
-			found = append(found, dir)
+		if hasAnyGguf(clean, 3) {
+			seen[key] = true
+			found = append(found, clean)
 		}
 	}
 	return found
+}
+
+func isGgufMagicFile(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	var hdr [4]byte
+	if _, err := io.ReadFull(f, hdr[:]); err != nil {
+		return false
+	}
+	return string(hdr[:]) == "GGUF"
 }
 
 func hasAnyGguf(root string, maxDepth int) bool {
@@ -450,9 +474,12 @@ func hasAnyGguf(root string, maxDepth int) bool {
 		if d.IsDir() && depth > maxDepth {
 			return filepath.SkipDir
 		}
-		if !d.IsDir() && strings.HasSuffix(strings.ToLower(d.Name()), ".gguf") {
-			found = true
-			return filepath.SkipAll
+		if !d.IsDir() {
+			low := strings.ToLower(d.Name())
+			if strings.HasSuffix(low, ".gguf") || (strings.HasPrefix(low, "sha256-") && isGgufMagicFile(p)) {
+				found = true
+				return filepath.SkipAll
+			}
 		}
 		return nil
 	})

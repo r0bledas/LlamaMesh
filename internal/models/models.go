@@ -111,12 +111,19 @@ type GgufModelInfo struct {
 	BlockCount      int     `json:"blockCount"`
 	ContextLength   int     `json:"contextLength"`
 	EmbeddingLength int     `json:"embeddingLength"`
+	ExpertCount     int     `json:"expertCount,omitempty"`
+	ExpertUsedCount int     `json:"expertUsedCount,omitempty"`
 	IsMmproj        bool    `json:"isMmproj"`
 	IsNonChat       bool    `json:"isNonChat"`
 }
 
 type ClusterFitPlan struct {
 	Fits                   bool                  `json:"fits"`
+	FitLevel               string                `json:"fitLevel"`
+	FitScore               int                   `json:"fitScore"`
+	MemUtilizationPct      float64               `json:"memUtilizationPct"`
+	EstimatedTps           float64               `json:"estimatedTps"`
+	IsMoE                  bool                  `json:"isMoE,omitempty"`
 	WeightsMb              int64                 `json:"weightsMb"`
 	KvCacheMb              int64                 `json:"kvCacheMb"`
 	ComputeOverheadMb      int64                 `json:"computeOverheadMb"`
