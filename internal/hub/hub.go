@@ -280,6 +280,24 @@ func FetchRepoDetails(repoID string) (HfRepoDetails, error) {
 	return details, nil
 }
 
+// IsAuxiliaryGguf reports whether a GGUF file path represents an auxiliary/sidecar weight
+// (mmproj vision projector, dflash/mtp speculative draft heads, imatrix, etc.) rather than
+// the primary runnable LLM weights.
+func IsAuxiliaryGguf(relPath string) bool {
+	low := strings.ToLower(strings.TrimSpace(relPath))
+	base := strings.ToLower(filepath.Base(low))
+	return strings.Contains(low, "mmproj") ||
+		strings.Contains(low, "dflash") ||
+		strings.Contains(low, "-mtp") ||
+		strings.Contains(low, "_mtp") ||
+		strings.Contains(low, "mtp-") ||
+		strings.Contains(low, "mtp_") ||
+		strings.HasPrefix(base, "mtp") ||
+		strings.Contains(low, "draft") ||
+		strings.Contains(low, "imatrix") ||
+		strings.Contains(low, "projector")
+}
+
 func ListRepoGgufFiles(repoID string) ([]HfGgufFile, error) {
 	cleanRepo := strings.TrimSpace(repoID)
 	cleanRepo = strings.TrimPrefix(cleanRepo, "https://huggingface.co/")
@@ -321,16 +339,6 @@ func ListRepoGgufFiles(repoID string) ([]HfGgufFile, error) {
 		return nil, err
 	}
 
-	isAuxGguf := func(low string) bool {
-		return strings.Contains(low, "mmproj") ||
-			strings.Contains(low, "dflash") ||
-			strings.Contains(low, "-mtp") ||
-			strings.Contains(low, "_mtp") ||
-			strings.Contains(low, "draft") ||
-			strings.Contains(low, "imatrix") ||
-			strings.Contains(low, "projector")
-	}
-
 	var files []HfGgufFile
 	type splitGroup struct {
 		prefix   string
@@ -365,7 +373,7 @@ func ListRepoGgufFiles(repoID string) ([]HfGgufFile, error) {
 		}
 		dlUrl := fmt.Sprintf("https://huggingface.co/%s/resolve/main/%s", cleanRepo, strings.Join(segs, "/"))
 		lowPath := strings.ToLower(sib.RFilename)
-		aux := isAuxGguf(lowPath)
+		aux := IsAuxiliaryGguf(lowPath)
 
 		if hfSplitRe.MatchString(base) {
 			prefix := strings.ToLower(hfSplitRe.ReplaceAllString(sib.RFilename, ""))

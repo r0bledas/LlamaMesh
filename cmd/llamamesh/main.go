@@ -154,7 +154,7 @@ func main() {
 		bestIdx := -1
 		bestScore := 0
 		for i, f := range files {
-			if f.IsMmproj || f.IsSplitPart || f.EstimatedMb > poolMb {
+			if f.IsMmproj || f.IsAuxiliary || f.IsSplitPart || f.EstimatedMb > poolMb {
 				continue
 			}
 			level, pct := gguf.ClassifyPoolFit(f.EstimatedMb, poolMb)
@@ -166,7 +166,7 @@ func main() {
 			}
 		}
 		for i, f := range files {
-			if f.IsMmproj || f.IsSplitPart {
+			if f.IsMmproj || f.IsAuxiliary || f.IsSplitPart {
 				continue
 			}
 			level, pct := gguf.ClassifyPoolFit(f.EstimatedMb, poolMb)

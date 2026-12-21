@@ -29,3 +29,27 @@ func TestInferCapabilities(t *testing.T) {
 		t.Fatalf("expected MOE and REASONING capabilities, got %v", moeCaps)
 	}
 }
+
+func TestIsAuxiliaryGguf(t *testing.T) {
+	auxCases := []string{
+		"mtp-Qwen4-35B-A3B-Q4_K.gguf",
+		"sub/mtp_Qwen4-35B-A3B-Q4_K_M.gguf",
+		"dflash-Qwen4-35B-A3B-Q4_K_M.gguf",
+		"mmproj-BF16.gguf",
+		"Qwen4-35B-A3B-imatrix.gguf",
+	}
+	for _, c := range auxCases {
+		if !IsAuxiliaryGguf(c) {
+			t.Fatalf("expected %q to be classified as auxiliary", c)
+		}
+	}
+	mainCases := []string{
+		"Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+		"Qwen2.5-1.5B-Instruct-Q4_K_M.gguf",
+	}
+	for _, c := range mainCases {
+		if IsAuxiliaryGguf(c) {
+			t.Fatalf("expected %q to NOT be classified as auxiliary", c)
+		}
+	}
+}
