@@ -381,7 +381,23 @@
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:2px;">
               <button class="btn btn-invert" id="toggleCoordBtn" type="button">START CLUSTER &amp; SERVE</button>
               <button class="btn" id="jumpChatBtn" type="button">OPEN CHAT &gt;</button>
+              <button class="btn" id="openLlamaUiBtn" type="button">OPEN LLAMA.CPP UI &gt;</button>
+              <button class="btn" id="copyApiUrlBtn" type="button">COPY API URL</button>
               <button class="btn" id="benchBtn" type="button">BENCHMARK</button>
+            </div>
+            <div style="border-top:1px solid #222;padding-top:8px;margin-top:2px;display:flex;flex-direction:column;gap:6px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span style="font-size:10px;color:var(--muted);">RPC TENSOR SPLIT (-ts)</span>
+                <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                  <button class="btn btn-sm" id="tsAutoBtn" type="button">AUTO (RAM)</button>
+                  <button class="btn btn-sm" id="tsEvenBtn" type="button">BALANCED</button>
+                </div>
+              </div>
+              <div id="tsSlidersBox" style="display:flex;flex-direction:column;gap:5px;"></div>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <input id="tsCustomInput" class="input" style="flex:1;height:24px;font-size:10px;" placeholder="Custom -ts (e.g. 50,50 or blank for auto)" />
+                <button class="btn btn-sm" id="tsApplyBtn" type="button">APPLY</button>
+              </div>
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid #222;padding-top:8px;margin-top:2px;">
               <span style="font-size:10px;color:var(--muted);">ROUTING POLICY</span>
@@ -812,9 +828,18 @@
       document.getElementById('currentLlamaVerLabel').textContent = 'Installed llama.cpp: ' + bins.versionTag;
       const apiBase = `http://${loc.primaryIp}:${state.settings.coordinatorPort}/v1`;
       const extUrlEl = document.getElementById('extApiUrl');
-      if (extUrlEl) extUrlEl.textContent = apiBase;
       const extCurlEl = document.getElementById('extCurlBox');
-      if (extCurlEl) extCurlEl.textContent = `curl ${apiBase}/chat/completions -H "Content-Type: application/json" -d '{"messages":[{"role":"user","content":"Hello from LlamaMesh!"}]}'`;
+      if (state.coordinatorRunning) {
+        if (extUrlEl) extUrlEl.textContent = apiBase;
+        if (extCurlEl) extCurlEl.textContent = `curl ${apiBase}/chat/completions -H "Content-Type: application/json" -d '{"messages":[{"role":"user","content":"Hello from LlamaMesh!"}]}'`;
+      } else if (state.workerRunning) {
+        if (extUrlEl) extUrlEl.textContent = 'WORKER MODE (API SERVED BY COORDINATOR)';
+        if (extCurlEl) extCurlEl.textContent = '// This machine is running as an RPC Worker, not the API host.\n// Send OpenAI / chat requests to your Coordinator node IP instead.';
+      } else {
+        if (extUrlEl) extUrlEl.textContent = `${apiBase} (STANDBY)`;
+        if (extCurlEl) extCurlEl.textContent = `// Start Coordinator on this machine first to serve:\ncurl ${apiBase}/chat/completions -H "Content-Type: application/json" -d '{"messages":[{"role":"user","content":"Hello from LlamaMesh!"}]}'`;
+      }
+      renderTensorSplitSliders(plan, state.settings);
 
       // Workers grid
       const workers = state.workers || [];
@@ -1569,6 +1594,80 @@
 
     document.getElementById('topoScanBtn').addEventListener('click', () => {
       document.getElementById('scanBtn').click();
+    });
+
+    function renderTensorSplitSliders(plan, settings) {
+      const box = document.getElementById('tsSlidersBox');
+      const inp = document.getElementById('tsCustomInput');
+      if (!box) return;
+      if (inp && document.activeElement !== inp) {
+        inp.value = (settings && settings.customTensorSplit) ? settings.customTensorSplit : '';
+      }
+      const allocs = (plan && plan.allocations) ? plan.allocations : [];
+      if (allocs.length < 2) {
+        box.innerHTML = '<div style="font-size:10px;color:var(--muted);">Connect a worker (or switch to Force Distributed Mesh) to balance RPC slices.</div>';
+        box.dataset.sig = 'single';
+        return;
+      }
+      const sig = allocs.map(a => `${a.name}:${a.splitPercent}`).join('|') + '|' + ((settings && settings.customTensorSplit) || '');
+      if (box.dataset.sig === sig || box.contains(document.activeElement)) return;
+      box.dataset.sig = sig;
+      box.innerHTML = allocs.map((a, idx) => `
+        <div style="display:flex;align-items:center;gap:8px;font-size:10px;">
+          <span style="min-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(a.name)}</span>
+          <input type="range" min="1" max="99" value="${Math.max(1, Math.min(99, Math.round(a.splitPercent || 50)))}" data-ts-idx="${idx}" style="flex:1;accent-color:#fff;" />
+          <strong style="min-width:42px;text-align:right;" id="tsPctVal${idx}">${Math.round(a.splitPercent || 0)}%</strong>
+        </div>
+      `).join('');
+      const sliders = Array.from(box.querySelectorAll('input[type="range"]'));
+      sliders.forEach(sl => {
+        sl.addEventListener('input', () => {
+          const vals = sliders.map(x => parseInt(x.value, 10) || 1);
+          const sum = vals.reduce((a, b) => a + b, 0) || 1;
+          vals.forEach((v, i) => {
+            const lbl = document.getElementById('tsPctVal' + i);
+            if (lbl) lbl.textContent = Math.round((v * 100) / sum) + '%';
+          });
+          if (inp) inp.value = vals.map(v => Math.round((v * 100) / sum)).join(',');
+        });
+      });
+    }
+
+    async function saveCustomTensorSplit(val) {
+      if (!state) return;
+      state.settings.customTensorSplit = (val || '').trim();
+      await api('/api/settings', 'POST', state.settings);
+      toast(state.settings.customTensorSplit ? `TENSOR SPLIT SET: ${state.settings.customTensorSplit}` : 'TENSOR SPLIT: AUTO (RAM)');
+      pollStatus();
+    }
+
+    document.getElementById('tsAutoBtn').addEventListener('click', () => saveCustomTensorSplit(''));
+    document.getElementById('tsEvenBtn').addEventListener('click', () => {
+      const allocs = (state && state.plan && state.plan.allocations) ? state.plan.allocations : [];
+      if (allocs.length < 2) { saveCustomTensorSplit(''); return; }
+      const even = Math.round(100 / allocs.length);
+      saveCustomTensorSplit(allocs.map(() => even).join(','));
+    });
+    document.getElementById('tsApplyBtn').addEventListener('click', () => {
+      saveCustomTensorSplit(document.getElementById('tsCustomInput').value);
+    });
+    document.getElementById('openLlamaUiBtn').addEventListener('click', () => {
+      if (!state) return;
+      const port = state.settings.coordinatorPort || 8080;
+      const host = (state.localNode && state.localNode.primaryIp) || '127.0.0.1';
+      window.open(`http://${host}:${port}/`, '_blank');
+    });
+    document.getElementById('copyApiUrlBtn').addEventListener('click', async () => {
+      if (!state) return;
+      const port = state.settings.coordinatorPort || 8080;
+      const host = (state.localNode && state.localNode.primaryIp) || '127.0.0.1';
+      const url = `http://${host}:${port}/v1`;
+      try {
+        await navigator.clipboard.writeText(url);
+        toast('COPIED: ' + url);
+      } catch {
+        toast('API URL: ' + url);
+      }
     });
 
     pollStatus();

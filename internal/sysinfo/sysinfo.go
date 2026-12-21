@@ -20,8 +20,12 @@ import (
 )
 
 var (
-	gpuOnce   sync.Once
-	cachedGpu string
+	gpuOnce     sync.Once
+	cachedGpu   string
+	memCacheMu  sync.Mutex
+	memCacheTot int64
+	memCacheAv  int64
+	memCacheTs  time.Time
 )
 
 func PlatformTag() string {
@@ -40,6 +44,24 @@ func PlatformTag() string {
 }
 
 func GetMemoryMb() (totalMb int64, availMb int64) {
+	memCacheMu.Lock()
+	if memCacheTot > 0 && time.Since(memCacheTs) < 3*time.Second {
+		t, a := memCacheTot, memCacheAv
+		memCacheMu.Unlock()
+		return t, a
+	}
+	memCacheMu.Unlock()
+
+	t, a := readMemoryMbUncached()
+	memCacheMu.Lock()
+	memCacheTot = t
+	memCacheAv = a
+	memCacheTs = time.Now()
+	memCacheMu.Unlock()
+	return t, a
+}
+
+func readMemoryMbUncached() (totalMb int64, availMb int64) {
 	switch runtime.GOOS {
 	case "linux":
 		if raw, err := os.ReadFile("/proc/meminfo"); err == nil {
@@ -63,15 +85,8 @@ func GetMemoryMb() (totalMb int64, availMb int64) {
 			}
 		}
 	case "windows":
-		out := RunQuickCmd(2*time.Second, "powershell", "-NoProfile", "-Command",
-			"$o=Get-CimInstance Win32_OperatingSystem; \"$($o.TotalVisibleMemorySize) $($o.FreePhysicalMemory)\"")
-		fields := strings.Fields(strings.TrimSpace(out))
-		if len(fields) >= 2 {
-			tKb, _ := strconv.ParseInt(fields[0], 10, 64)
-			fKb, _ := strconv.ParseInt(fields[1], 10, 64)
-			if tKb > 0 {
-				return tKb / 1024, max64(256, fKb/1024)
-			}
+		if t, a, ok := getWindowsMemoryMb(); ok {
+			return t, a
 		}
 	case "darwin":
 		totStr := strings.TrimSpace(RunQuickCmd(1500*time.Millisecond, "sysctl", "-n", "hw.memsize"))
