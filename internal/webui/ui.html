@@ -729,8 +729,12 @@
       }
 
       // Memory fit bar + Per-node Tensor Split breakdown
-      document.getElementById('fitStatusLabel').textContent = plan.fits ? 'CLUSTER MEMORY FIT // READY' : 'CLUSTER MEMORY FIT // INSUFFICIENT RAM';
-      document.getElementById('fitNumbersLabel').textContent = `${plan.requiredTotalMb} MB NEEDED / ${plan.totalClusterMb} MB POOLED`;
+      const fitTier = plan.fitLevel || (plan.fits ? 'READY' : 'TOO TIGHT');
+      const scoreBit = plan.fitScore ? ` // SCORE ${plan.fitScore}/100` : '';
+      const tpsBit = plan.estimatedTps ? ` // EST ~${plan.estimatedTps} TOK/S` : '';
+      const moeBit = plan.isMoE ? ' // MOE' : '';
+      document.getElementById('fitStatusLabel').textContent = `CLUSTER MEMORY FIT // ${fitTier}${scoreBit}${tpsBit}${moeBit}`;
+      document.getElementById('fitNumbersLabel').textContent = `${plan.requiredTotalMb} MB NEEDED / ${plan.totalClusterMb} MB POOLED (${plan.memUtilizationPct ? plan.memUtilizationPct.toFixed(1) : 0}%)`;
       const pct = plan.totalClusterMb > 0 ? Math.min(100, Math.round((plan.requiredTotalMb * 100) / plan.totalClusterMb)) : 0;
       document.getElementById('fitBarFill').style.width = pct + '%';
       const allocBox = document.getElementById('allocationsBox');
@@ -1034,8 +1038,10 @@
           return;
         }
         box.innerHTML = files.map(f => {
+          const pct = poolMb > 0 ? Math.round((f.estimatedTotalMb * 100) / poolMb) : 999;
           const fits = f.estimatedTotalMb <= poolMb;
-          const badgeTxt = fits ? `FITS POOL (${f.estimatedTotalMb} / ${poolMb} MB)` : `NEEDS +${f.estimatedTotalMb - poolMb} MB`;
+          const tier = !fits ? `NEEDS +${f.estimatedTotalMb - poolMb} MB` : (pct <= 60 ? `PERFECT (${pct}%)` : (pct <= 85 ? `GOOD (${pct}%)` : `MARGINAL (${pct}%)`));
+          const badgeTxt = fits ? `${tier} // ${f.estimatedTotalMb} / ${poolMb} MB` : tier;
           return `
             <div class="kv-row" style="padding:6px 0;">
               <div>
