@@ -1869,11 +1869,30 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       btn.disabled = false;
       if (btn.dataset.origHtml) btn.innerHTML = btn.dataset.origHtml;
     }
-    function flashCopyButton(btn, text, copiedText) {
+    function copyToClipboard(text) {
       const clean = String(text || '').trim();
-      if (clean && clean !== '--' && navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(clean).catch(() => {});
+      if (!clean || clean === '--') return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(clean).catch(() => fallbackExecCopy(clean));
+        return;
       }
+      fallbackExecCopy(clean);
+    }
+    function fallbackExecCopy(clean) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = clean;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;left:-9999px;top:-9999px;opacity:0;';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, clean.length);
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {}
+    }
+    function flashCopyButton(btn, text, copiedText) {
+      copyToClipboard(text);
       flashButtonDone(btn, copiedText || 'COPIED', 1600);
     }
     window.flashCopyButton = flashCopyButton;
@@ -4306,9 +4325,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
     function copyTextNow(txt, el) {
       const clean = (txt || '').trim();
       if (!clean || clean === '--') return;
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(clean).catch(() => {});
-      }
+      copyToClipboard(clean);
       if (el) {
         const prevBorder = el.style.borderColor;
         el.style.borderColor = '#f4f4f5';
