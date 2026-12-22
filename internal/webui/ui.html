@@ -1842,6 +1842,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
     const OC_SPINNER_HTML = '<span class="oc-spinner" aria-hidden="true"></span>';
     const OC_SPINNER_SM = '<span class="oc-spinner" style="--spinner-size:12px;" aria-hidden="true"></span>';
     const ETHERNET_ICON_SVG = '<svg class="ts-icon" viewBox="0 0 16 16" fill="none" aria-label="Direct Ethernet" title="Direct Ethernet"><rect x="2" y="2.5" width="12" height="9" rx="1.5" stroke="currentColor" stroke-width="1.4"/><path d="M5 11.5v2h6v-2M5.5 5.5v2.5M8 5.5v2.5M10.5 5.5v2.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
+    const WARN_RED_ICON_SVG = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" style="color:#ef4444;flex-shrink:0;" aria-label="Missing Engine"><path d="M8 1.8L14.4 13.2H1.6L8 1.8z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6.1v3.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.4" r="0.8" fill="currentColor"/></svg>';
     const TAILSCALE_ICON_SVG = '<svg class="ts-icon" viewBox="0 0 16 16" fill="currentColor" aria-label="Tailscale" title="Tailscale"><circle cx="3.2" cy="3.2" r="1.5" opacity="0.32"/><circle cx="8" cy="3.2" r="1.5" opacity="0.32"/><circle cx="12.8" cy="3.2" r="1.5" opacity="0.32"/><circle cx="3.2" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="12.8" cy="8" r="1.5"/><circle cx="3.2" cy="12.8" r="1.5" opacity="0.32"/><circle cx="8" cy="12.8" r="1.5"/><circle cx="12.8" cy="12.8" r="1.5" opacity="0.32"/></svg>';
 
     let state = null;
@@ -2320,11 +2321,15 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       } else {
         wg.innerHTML = workers.map(w => {
           const isSaved = savedList.some(sw => sw.host === w.primaryIp || sw.id === w.nodeId);
+          const missingEng = !w.isRawRpcOnly && w.agentPort > 0 && (w.llamaVersion === 'not installed' || !w.llamaVersion);
+          const warnPopAttr = missingEng
+            ? `class="lm-hover-info" style="display:inline-flex;align-items:center;cursor:pointer;" data-pop-title="MISSING LLAMA.CPP ENGINE" data-pop-body="${esc(w.nodeName)} does not have llama.cpp installed yet, so it cannot run RPC layers. Click below to push and install the engine automatically from your LAN depot." data-pop-fix-host="${esc(w.primaryIp)}" data-pop-fix-port="${w.agentPort}" data-pop-fix-label="INSTALL ENGINE (FIX)"`
+            : '';
           return `
           <div class="node-card">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-              <strong style="display:inline-flex;align-items:center;gap:6px;font-size:13.5px;">${esc(w.nodeName)}${w.linkType === 'direct-ethernet' ? `<span class="ts-pill" title="Direct Ethernet Cable (${esc(w.primaryIp)})">${ETHERNET_ICON_SVG}<span>ETH</span></span>` : ''}${(allowTs && w.tailscaleIp) ? `<span class="ts-pill" title="Tailscale: ${esc(w.tailscaleIp)}">${TAILSCALE_ICON_SVG}<span>TS</span></span>` : ''}</strong>
-              <span class="badge ${w.rpcPortReachable ? 'badge-on' : ''}">${w.rpcPortReachable ? 'RPC READY' : 'IDLE AGENT'}</span>
+              <strong style="display:inline-flex;align-items:center;gap:6px;font-size:13.5px;">${missingEng ? `<span ${warnPopAttr}>${WARN_RED_ICON_SVG}</span>` : ''}${esc(w.nodeName)}${w.linkType === 'direct-ethernet' ? `<span class="ts-pill" title="Direct Ethernet Cable (${esc(w.primaryIp)})">${ETHERNET_ICON_SVG}<span>ETH</span></span>` : ''}${(allowTs && w.tailscaleIp) ? `<span class="ts-pill" title="Tailscale: ${esc(w.tailscaleIp)}">${TAILSCALE_ICON_SVG}<span>TS</span></span>` : ''}</strong>
+              <span class="badge ${w.rpcPortReachable ? 'badge-on' : ''}">${w.rpcPortReachable ? 'RPC READY' : (missingEng ? 'NO ENGINE' : 'IDLE AGENT')}</span>
             </div>
             <div class="kv-row"><span>Endpoint</span><strong class="copyable">${esc(w.primaryIp)}:${w.rpcPort}</strong></div>
             ${(allowTs && w.tailscaleIp && w.tailscaleIp !== w.primaryIp) ? `<div class="kv-row"><span>Tailscale</span><strong class="copyable" style="display:inline-flex;align-items:center;gap:5px;">${TAILSCALE_ICON_SVG}<span>${esc(w.tailscaleIp)}</span></strong></div>` : ''}
@@ -3883,7 +3888,8 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
 
         const canRemoteManage = !w.isLocalSelf && !w.isRawRpcOnly && w.agentPort > 0;
         const canManage = w.isLocalSelf || canRemoteManage;
-        const wBorder = activeLink ? '#f4f4f5' : '#52525b';
+        const missingEngTopo = canRemoteManage && (w.llamaVersion === 'not installed' || !w.llamaVersion);
+        const wBorder = activeLink ? '#f4f4f5' : (missingEngTopo ? '#ef4444' : '#52525b');
         const toggleRpcAction = w.isLocalSelf
           ? `document.getElementById('toggleWorkerBtn').click()`
           : `remoteWorker('${esc(hostIp)}', ${w.agentPort}, ${!w.rpcPortReachable})`;
@@ -3895,11 +3901,12 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
           <g${enterCls}>
             <rect class="topo-box" x="${wX}" y="${wy}" width="${wW}" height="${wH}" rx="4" fill="#111114" stroke="${wBorder}" stroke-width="${activeLink ? '1.6' : '1.2'}" ${w.rpcPortReachable ? '' : 'stroke-dasharray="4,3"'}/>
             <path class="topo-card-hdr" d="${svgTopRoundedPath(wX + 0.6, wy + 0.6, wW - 1.2, 27.4, 3.4)}" fill="${w.rpcPortReachable ? '#18181b' : '#141418'}"/>
-            <line x1="${wX + 0.6}" y1="${wy + 28}" x2="${wX + wW - 0.6}" y2="${wy + 28}" stroke="${activeLink ? '#f4f4f5' : '#3f3f46'}" stroke-width="1"/>
-            <circle cx="${wX + 14}" cy="${wy + 14}" r="4" fill="${w.rpcPortReachable ? '#22c55e' : '#71717a'}"/>
+            <line x1="${wX + 0.6}" y1="${wy + 28}" x2="${wX + wW - 0.6}" y2="${wy + 28}" stroke="${activeLink ? '#f4f4f5' : (missingEngTopo ? '#ef4444' : '#3f3f46')}" stroke-width="1"/>
+            <circle cx="${wX + 14}" cy="${wy + 14}" r="4" fill="${w.rpcPortReachable ? '#22c55e' : (missingEngTopo ? '#ef4444' : '#71717a')}"/>
             <text x="${wX + 25}" y="${wy + 18}" fill="#f4f4f5" font-size="10.5" font-weight="700" class="topo-mono">RPC WORKER // NODE</text>
-            <text x="${wX + wW - 12}" y="${wy + 18}" fill="${w.rpcPortReachable ? '#f4f4f5' : '#a1a1aa'}" font-size="10.5" font-weight="700" text-anchor="end" class="topo-mono">${w.rpcPortReachable ? 'RPC READY :' + w.rpcPort : 'STOPPED :' + w.rpcPort}</text>
-            <text x="${wX + 14}" y="${wy + 56}" fill="#f4f4f5" font-size="18" font-weight="700">${svgEsc(truncTxt(w.nodeName, 21))}</text>
+            <text x="${wX + wW - 12}" y="${wy + 18}" fill="${w.rpcPortReachable ? '#f4f4f5' : (missingEngTopo ? '#ef4444' : '#a1a1aa')}" font-size="10.5" font-weight="700" text-anchor="end" class="topo-mono">${w.rpcPortReachable ? 'RPC READY :' + w.rpcPort : (missingEngTopo ? 'NO ENGINE' : 'STOPPED :' + w.rpcPort)}</text>
+            ${missingEngTopo ? `<g class="lm-hover-info" style="cursor:pointer;" data-pop-title="MISSING LLAMA.CPP ENGINE" data-pop-body="${svgEsc(w.nodeName)} does not have llama.cpp installed yet. Click below to install it automatically from your LAN depot." data-pop-fix-host="${svgEsc(hostIp)}" data-pop-fix-port="${w.agentPort}" data-pop-fix-label="INSTALL ENGINE (FIX)" transform="translate(${wX + 14}, ${wy + 41})"><path d="M8 1.5L14.5 13.2H1.5L8 1.5z" fill="none" stroke="#ef4444" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 5.8v3.5" stroke="#ef4444" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.3" r="0.85" fill="#ef4444"/></g>` : ''}
+            <text x="${wX + (missingEngTopo ? 36 : 14)}" y="${wy + 56}" fill="#f4f4f5" font-size="18" font-weight="700">${svgEsc(truncTxt(w.nodeName, 19))}</text>
             ${w.isLocalSelf ? `<rect x="${wX + wW - 54}" y="${wy + 40}" width="40" height="18" rx="3" fill="#f4f4f5"/><text x="${wX + wW - 34}" y="${wy + 53}" fill="#09090b" font-size="9.5" font-weight="700" text-anchor="middle" class="topo-mono">YOU</text>` : ''}
             <text x="${wX + 14}" y="${wy + 77}" fill="#a1a1aa" font-size="11.5" class="topo-mono">${svgEsc(ep)}  •  ${svgEsc(truncTxt(w.platformTag || 'worker', 18))}</text>
             ${isDirectEth ? `${svgEthBadge(wX + wW - ((allowTsTopo && w.tailscaleIp) ? 44 : 26), wy + 67)}` : ''}
@@ -4192,14 +4199,18 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       const pTitle = el.dataset.popTitle || el.textContent.trim();
       const pBody = el.dataset.popBody || el.getAttribute('title') || '';
       const pCopy = el.dataset.popCopy || '';
-      if (!pBody && !pCopy) return;
+      const pFixHost = el.dataset.popFixHost || '';
+      const pFixPort = el.dataset.popFixPort || '';
+      const pFixLabel = el.dataset.popFixLabel || 'INSTALL ENGINE (FIX)';
+      if (!pBody && !pCopy && !pFixHost) return;
       if (el.getAttribute('title')) {
         el.dataset.popBody = el.getAttribute('title');
         el.removeAttribute('title');
       }
       lmPop.innerHTML = `
-        <div class="lm-pop-title">${esc(pTitle)}</div>
+        <div class="lm-pop-title" style="${pFixHost ? 'color:#ef4444;' : ''}">${esc(pTitle)}</div>
         <div>${esc(pBody)}</div>
+        ${pFixHost ? `<button class="btn btn-invert btn-sm" type="button" style="width:100%;margin-top:4px;" onclick="provisionWorker('${esc(pFixHost)}', ${parseInt(pFixPort, 10) || 50050}, this); document.getElementById('lmPopover').classList.add('hidden');">${esc(pFixLabel)}</button>` : ''}
         ${pCopy ? `<div class="lm-pop-copy"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(pCopy)}</span><button class="btn btn-sm" type="button" style="min-width:62px;height:22px;font-size:10px;" onclick="flashCopyButton(this, '${esc(pCopy).replace(/'/g, "\\'")}', 'COPIED')">${COPY_ICON_SVG}<span>COPY</span></button></div>` : ''}
       `;
       lmPop.classList.remove('hidden');
