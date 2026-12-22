@@ -1165,10 +1165,13 @@
 
             <div style="background:#09090b;border:1px solid var(--border);border-radius:5px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-                <span style="font-size:12.5px;font-weight:600;color:var(--fg);">Local Max RAM Share</span>
+                <div style="display:inline-flex;align-items:center;gap:7px;">
+                  <span style="font-size:12.5px;font-weight:600;color:var(--fg);">Local Max RAM Share</span>
+                  <span class="badge badge-warn hidden" id="workerRamDirtyBadge" style="min-width:70px;height:19px;font-size:9.5px;">UNAPPLIED</span>
+                </div>
                 <div style="display:flex;align-items:center;gap:8px;">
                   <strong id="workerRamSliderLbl" style="font-family:var(--mono);font-size:13px;color:var(--fg);">-- GB</strong>
-                  <button class="btn btn-sm" id="workerRamSaveBtn" type="button" style="min-width:96px;">APPLY CAP</button>
+                  <button class="btn btn-sm" id="workerRamSaveBtn" type="button" style="min-width:96px;" disabled>APPLY CAP</button>
                 </div>
               </div>
               <div class="lm-slider-wrap">
@@ -3213,6 +3216,16 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
     document.getElementById('workerClaimCoordBtn').addEventListener('click', () => setDeviceRole('coordinator', '', false));
     document.getElementById('workerOpenChatBtn').addEventListener('click', () => switchTab('chat'));
 
+    function setWorkerRamDirty(dirty) {
+      const b = document.getElementById('workerRamDirtyBadge');
+      const btn = document.getElementById('workerRamSaveBtn');
+      if (b) b.classList.toggle('hidden', !dirty);
+      if (btn) {
+        btn.disabled = !dirty;
+        btn.classList.toggle('btn-invert', !!dirty);
+      }
+    }
+
     document.getElementById('workerRamSlider').addEventListener('input', (e) => {
       const sl = e.target;
       sl.dataset.dirty = '1';
@@ -3222,6 +3235,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       const mb = Math.max(512, Math.floor((totMb * (pct / 100)) / 256) * 256);
       const lbl = document.getElementById('workerRamSliderLbl');
       if (lbl) lbl.textContent = `${pct}% (${fmtGbFromMb(mb)})`;
+      setWorkerRamDirty(true);
     });
     document.getElementById('workerRamSaveBtn').addEventListener('click', async (e) => {
       if (!state || !state.settings) return;
@@ -3235,6 +3249,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       state.settings.unrestrictedMemory = false;
       sl.dataset.dirty = '';
       await api('/api/settings', 'POST', state.settings);
+      setWorkerRamDirty(false);
       if (state.workerRunning) {
         await api('/api/local-worker/stop', 'POST', {});
         await startLocalWorkerWithVerification();
@@ -4063,8 +4078,8 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
           <text x="14" y="77" fill="#a1a1aa" font-size="11.5" class="topo-mono">${svgEsc(cNode.primaryIp || '127.0.0.1')}  •  ${svgEsc(truncTxt(cNode.gpuSummary || 'CPU', 25))}</text>
           ${cNode.directEthernetIp ? `${svgEthBadge(cW - ((allowTsTopo && cNode.tailscaleIp) ? 44 : 26), 67)}` : ''}
           ${(allowTsTopo && cNode.tailscaleIp) ? `${svgTsBadge(cW - 26, 67)}` : ''}
-          <text x="14" y="101" fill="#a1a1aa" font-size="11">COMPUTE SLICE</text>
-          <text x="${cW - 14}" y="101" fill="#f4f4f5" font-size="11.5" font-weight="700" text-anchor="end" class="topo-mono">${svgEsc(fmtGbFromMb(coordAlloc.contributedMb))} (${cPct.toFixed(1)}%)</text>
+          <text x="14" y="101" fill="#a1a1aa" font-size="11">MODEL SHARE</text>
+          <text x="${cW - 14}" y="101" fill="#f4f4f5" font-size="11.5" font-weight="700" text-anchor="end" class="topo-mono">${cPct.toFixed(0)}% • ${svgEsc(fmtGbFromMb(plan.requiredTotalMb > 0 ? Math.round(plan.requiredTotalMb * cPct / 100) : coordAlloc.contributedMb))}</text>
           <rect x="14" y="109" width="${cW - 28}" height="8" rx="2" fill="#09090b" stroke="#3f3f46" stroke-width="1"/>
           <rect x="14" y="109" width="${cBarW}" height="8" rx="2" fill="#f4f4f5"/>
           <text x="14" y="141" fill="#a1a1aa" font-size="11">${alone ? svgEsc(aloneNetTxt) : svgEsc(truncTxt(mLabel, 30)) + '  •  API :' + cPort + '/v1'}</text>
@@ -4141,8 +4156,8 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
             <text x="${wX + 14}" y="${wy + 77}" fill="#a1a1aa" font-size="11.5" class="topo-mono">${svgEsc(ep)}  •  ${svgEsc(truncTxt(w.platformTag || 'worker', 18))}</text>
             ${isDirectEth ? `${svgEthBadge(wX + wW - ((allowTsTopo && w.tailscaleIp) ? 44 : 26), wy + 67)}` : ''}
             ${(allowTsTopo && w.tailscaleIp) ? `${svgTsBadge(wX + wW - 26, wy + 67)}` : ''}
-            <text x="${wX + 14}" y="${wy + 101}" fill="#a1a1aa" font-size="11">TENSOR SLICE</text>
-            <text x="${wX + wW - 14}" y="${wy + 101}" fill="#f4f4f5" font-size="11.5" font-weight="700" text-anchor="end" class="topo-mono">${svgEsc(fmtGbFromMb(sliceMb))} (${slicePct.toFixed(1)}%)</text>
+            <text x="${wX + 14}" y="${wy + 101}" fill="#a1a1aa" font-size="11">MODEL SHARE</text>
+            <text x="${wX + wW - 14}" y="${wy + 101}" fill="#f4f4f5" font-size="11.5" font-weight="700" text-anchor="end" class="topo-mono">${slicePct.toFixed(0)}% • ${svgEsc(fmtGbFromMb(plan.requiredTotalMb > 0 && slicePct > 0 ? Math.round(plan.requiredTotalMb * slicePct / 100) : sliceMb))}</text>
             <rect x="${wX + 14}" y="${wy + 109}" width="${wW - 28}" height="8" rx="2" fill="#09090b" stroke="#3f3f46" stroke-width="1"/>
             <rect x="${wX + 14}" y="${wy + 109}" width="${wBarW}" height="8" rx="2" fill="${activeLink ? '#f4f4f5' : '#71717a'}"/>
             ${canManage ? (missingEngTopo ? `
