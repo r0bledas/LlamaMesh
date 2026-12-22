@@ -127,6 +127,78 @@
     }
     .input:focus, .select:focus, .textarea:focus { border-color: #e4e4e7; }
 
+    /* /raudesign v3 Precision Monochrome Slider with 5% Magnetic Vertical Ticks */
+    .lm-slider-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      width: 100%;
+      padding: 4px 0 2px;
+    }
+    .lm-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 3px;
+      border: 1px solid #3f3f46;
+      background: linear-gradient(
+        to right,
+        #f4f4f5 0%,
+        #f4f4f5 var(--pct, 50%),
+        #141418 var(--pct, 50%),
+        #141418 100%
+      );
+      outline: none;
+      cursor: pointer;
+      margin: 0;
+    }
+    .lm-slider:hover { border-color: #71717a; }
+    .lm-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 18px;
+      border-radius: 3px;
+      background: #f4f4f5;
+      border: 1.5px solid #09090b;
+      box-shadow: 0 0 0 1px #71717a;
+      cursor: pointer;
+    }
+    .lm-slider::-webkit-slider-thumb:hover,
+    .lm-slider:active::-webkit-slider-thumb {
+      background: #ffffff;
+      box-shadow: 0 0 0 1.5px #f4f4f5;
+    }
+    .lm-slider::-moz-range-thumb {
+      width: 14px;
+      height: 18px;
+      border-radius: 3px;
+      background: #f4f4f5;
+      border: 1.5px solid #09090b;
+      box-shadow: 0 0 0 1px #71717a;
+      cursor: pointer;
+    }
+    .lm-slider-ticks {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding: 0 6px;
+      height: 7px;
+      pointer-events: none;
+      user-select: none;
+    }
+    .lm-slider-tick {
+      width: 1px;
+      height: 5px;
+      background: #3f3f46;
+    }
+    .lm-slider-tick.major {
+      height: 7px;
+      background: #71717a;
+    }
+
     .wrap { max-width: 1360px; width: 100%; margin: 0 auto; padding: 18px 20px 40px; min-width: 0; }
     .app-shell {
       display: flex;
@@ -1041,7 +1113,10 @@
                   <button class="btn btn-sm" id="workerRamSaveBtn" type="button">APPLY CAP</button>
                 </div>
               </div>
-              <input id="workerRamSlider" type="range" min="20" max="90" step="5" value="70" style="width:100%;accent-color:#f4f4f5;" />
+              <div class="lm-slider-wrap">
+                <input id="workerRamSlider" class="lm-slider" type="range" min="20" max="90" step="5" value="70" />
+                <div class="lm-slider-ticks" id="workerRamTicks"></div>
+              </div>
             </div>
 
             <button class="btn btn-invert btn-engine-lg" id="toggleWorkerBtn" type="button">
@@ -1588,7 +1663,10 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
             </div>
             <div class="field">
               <label for="obRamPctSlider" style="min-height:auto;justify-content:space-between;width:100%;"><span>MAX RAM SHARE</span><strong id="obRamPctLbl" style="font-family:var(--mono);color:var(--fg);">65%</strong></label>
-              <input id="obRamPctSlider" type="range" min="20" max="85" step="5" value="65" style="width:100%;accent-color:#f4f4f5;margin-top:4px;" />
+              <div class="lm-slider-wrap" style="margin-top:4px;">
+                <input id="obRamPctSlider" class="lm-slider" type="range" min="20" max="85" step="5" value="65" />
+                <div class="lm-slider-ticks" id="obRamTicks"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -1832,6 +1910,29 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
     let chatStreaming = false;
     let chatAbortCtrl = null;
 
+    function syncSliderFill(sl) {
+      if (!sl) return;
+      const mn = parseFloat(sl.min || '0');
+      const mx = parseFloat(sl.max || '100');
+      const v = parseFloat(sl.value || String(mn));
+      const pct = mx > mn ? Math.max(0, Math.min(100, ((v - mn) / (mx - mn)) * 100)) : 0;
+      sl.style.setProperty('--pct', pct.toFixed(2) + '%');
+    }
+    function buildSliderTicks(el, minVal, maxVal, stepVal) {
+      if (!el || el.dataset.built === '1') return;
+      el.dataset.built = '1';
+      const parts = [];
+      for (let v = minVal; v <= maxVal; v += stepVal) {
+        const major = (v % 25 === 0 || v === minVal || v === maxVal) ? ' major' : '';
+        parts.push(`<span class="lm-slider-tick${major}"></span>`);
+      }
+      el.innerHTML = parts.join('');
+    }
+    buildSliderTicks(document.getElementById('workerRamTicks'), 20, 90, 5);
+    buildSliderTicks(document.getElementById('obRamTicks'), 20, 85, 5);
+    syncSliderFill(document.getElementById('workerRamSlider'));
+    syncSliderFill(document.getElementById('obRamPctSlider'));
+
     function fmtGbFromMb(mb) {
       return ((mb || 0) / 1024).toFixed(1) + ' GB';
     }
@@ -2014,6 +2115,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
           : Math.round((state.settings.workerShareRatio || 0.70) * 100 / 5) * 5;
         const clampedPct = Math.max(20, Math.min(90, curPct || 70));
         wRamSl.value = String(clampedPct);
+        syncSliderFill(wRamSl);
         wRamLbl.textContent = `${clampedPct}% (${fmtGbFromMb(loc.safeRpcMemoryMb)})`;
       }
 
@@ -2843,6 +2945,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
     document.getElementById('workerRamSlider').addEventListener('input', (e) => {
       const sl = e.target;
       sl.dataset.dirty = '1';
+      syncSliderFill(sl);
       const pct = parseInt(sl.value, 10) || 70;
       const totMb = (state && state.localNode && state.localNode.totalRamMb) || 8192;
       const mb = Math.max(512, Math.floor((totMb * (pct / 100)) / 256) * 256);
@@ -3844,11 +3947,15 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
             ? `Worker: ${w.nodeName} | Endpoint: ${a.endpoint} | Platform: ${w.platformTag} | Latency: ${w.latencyMs >= 0 ? w.latencyMs + ' ms' : '--'} | RAM: ${a.contributedMb} MB`
             : `RPC Worker | Endpoint: ${a.endpoint} | RAM: ${a.contributedMb} MB`;
         }
-        const initVal = Math.max(1, Math.min(maxPct, Math.round(a.splitPercent || Math.round(100 / items.length))));
+        const initVal = Math.max(5, Math.min(maxPct, Math.round((a.splitPercent || Math.round(100 / items.length)) / 5) * 5));
+        const initPct = maxPct > 5 ? (((initVal - 5) / (maxPct - 5)) * 100).toFixed(2) : '50';
         return `
-          <div style="display:flex;align-items:center;gap:8px;font-size:11px;padding:3px 0;border-bottom:1px solid #1b1b20;">
+          <div style="display:flex;align-items:center;gap:8px;font-size:11px;padding:5px 0;border-bottom:1px solid #1b1b20;">
             <span class="lm-hover-info" style="min-width:140px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:default;" data-pop-title="${esc(a.name)}" data-pop-body="${esc(tip)}" data-pop-copy="${esc(a.endpoint === 'local' ? (loc.primaryIp || '127.0.0.1') : a.endpoint)}">${esc(a.name)}</span>
-            <input type="range" min="1" max="${maxPct}" value="${initVal}" data-ts-idx="${idx}" style="flex:1;accent-color:#f4f4f5;" />
+            <div class="lm-slider-wrap" style="flex:1;">
+              <input class="lm-slider" type="range" min="5" max="${maxPct}" step="5" value="${initVal}" data-ts-idx="${idx}" style="--pct:${initPct}%;" />
+              <div class="lm-slider-ticks">${Array.from({ length: Math.floor((maxPct - 5) / 5) + 1 }, (_, k) => { const v = 5 + k * 5; return `<span class="lm-slider-tick${(v % 25 === 0 || v === 5 || v === maxPct) ? ' major' : ''}"></span>`; }).join('')}</div>
+            </div>
             <strong style="min-width:44px;text-align:right;font-family:var(--mono);" id="tsPctVal${idx}">${initVal}%</strong>
           </div>
         `;
@@ -3856,10 +3963,12 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
 
       const sliders = Array.from(box.querySelectorAll('input[type="range"]'));
       sliders.forEach(sl => {
+        syncSliderFill(sl);
         sl.addEventListener('input', () => {
           box.dataset.dirty = '1';
-          const v = Math.max(1, Math.min(maxPct, parseInt(sl.value, 10) || 1));
+          const v = Math.max(5, Math.min(maxPct, Math.round((parseInt(sl.value, 10) || 5) / 5) * 5));
           sl.value = String(v);
+          syncSliderFill(sl);
 
           // Coupled zero-sum rebalance: adjust all other sliders proportionally so total is always 100%
           const others = sliders.filter(x => x !== sl);
@@ -3889,6 +3998,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
           // Update labels and -ts input in original allocs order so llama.cpp -ts matches --rpc endpoints
           const pctsByOrig = new Array(allocs.length).fill(1);
           sliders.forEach(x => {
+            syncSliderFill(x);
             const origIdx = parseInt(x.dataset.tsIdx, 10);
             const val = parseInt(x.value, 10) || 1;
             pctsByOrig[origIdx] = val;
@@ -4180,6 +4290,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       const lbl = document.getElementById('obRamPctLbl');
       const totMb = (state && state.localNode && state.localNode.totalRamMb) || 8192;
       if (!ramSl || !lbl) return;
+      syncSliderFill(ramSl);
       const pct = parseInt(ramSl.value, 10) || 65;
       const mb = Math.max(512, Math.floor((totMb * (pct / 100)) / 256) * 256);
       lbl.textContent = `${pct}% (${(mb / 1024).toFixed(1)} GB fixed)`;
