@@ -1665,32 +1665,65 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
         return `<span class="hub-cap-tag">${ico}<span>${esc(c)}</span></span>`;
       }).join('');
     }
+    function lockButtonMaxWidth(btn, htmlCandidates) {
+      if (!btn) return;
+      if (!btn.dataset.origHtml) {
+        btn.dataset.origHtml = btn.innerHTML;
+      }
+      const curHtml = btn.innerHTML;
+      let maxW = btn.dataset.lockedW ? parseFloat(btn.dataset.lockedW) : btn.getBoundingClientRect().width;
+      const prevMin = btn.style.minWidth;
+      btn.style.minWidth = '';
+      for (const h of htmlCandidates) {
+        btn.innerHTML = h;
+        const w = btn.getBoundingClientRect().width;
+        if (w > maxW) maxW = w;
+      }
+      btn.innerHTML = curHtml;
+      const finalW = Math.ceil(maxW);
+      if (finalW > 0) {
+        btn.style.minWidth = finalW + 'px';
+        btn.dataset.lockedW = String(finalW);
+      } else {
+        btn.style.minWidth = prevMin;
+      }
+    }
+    function setButtonBusy(btn, busyLabel, doneLabelPreview) {
+      if (!btn) return;
+      clearTimeout(btn.__flashTimer);
+      if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+      const busyHtml = `${OC_SPINNER_SM}<span>${esc(busyLabel)}</span>`;
+      const candidates = [btn.dataset.origHtml, busyHtml];
+      if (doneLabelPreview) candidates.push(`${CHECK_ICON_SVG}<span>${esc(doneLabelPreview)}</span>`);
+      lockButtonMaxWidth(btn, candidates);
+      btn.disabled = true;
+      btn.innerHTML = busyHtml;
+    }
+    function flashButtonDone(btn, doneLabel, durationMs) {
+      if (!btn) return;
+      if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+      const origHtml = btn.dataset.origHtml;
+      const doneHtml = doneLabel ? `${CHECK_ICON_SVG}<span>${esc(doneLabel)}</span>` : CHECK_ICON_SVG;
+      lockButtonMaxWidth(btn, [origHtml, doneHtml]);
+      btn.disabled = false;
+      btn.innerHTML = doneHtml;
+      clearTimeout(btn.__flashTimer);
+      btn.__flashTimer = setTimeout(() => {
+        btn.innerHTML = origHtml;
+      }, durationMs || 1600);
+    }
+    function restoreButton(btn) {
+      if (!btn) return;
+      clearTimeout(btn.__flashTimer);
+      btn.disabled = false;
+      if (btn.dataset.origHtml) btn.innerHTML = btn.dataset.origHtml;
+    }
     function flashCopyButton(btn, text, copiedText) {
       const clean = String(text || '').trim();
       if (clean && clean !== '--' && navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(clean).catch(() => {});
       }
-      if (!btn) return;
-      if (!btn.dataset.origHtml) {
-        btn.dataset.origHtml = btn.innerHTML;
-      }
-      const origHtml = btn.dataset.origHtml;
-      const doneHtml = `${CHECK_ICON_SVG}<span>${esc(copiedText || 'COPIED')}</span>`;
-      if (!btn.dataset.lockedW) {
-        const w1 = btn.getBoundingClientRect().width;
-        btn.innerHTML = doneHtml;
-        const w2 = btn.getBoundingClientRect().width;
-        const maxW = Math.ceil(Math.max(w1, w2));
-        if (maxW > 0) {
-          btn.style.minWidth = maxW + 'px';
-          btn.dataset.lockedW = String(maxW);
-        }
-      }
-      btn.innerHTML = doneHtml;
-      clearTimeout(btn.__copyTimer);
-      btn.__copyTimer = setTimeout(() => {
-        btn.innerHTML = origHtml;
-      }, 1600);
+      flashButtonDone(btn, copiedText || 'COPIED', 1600);
     }
     window.flashCopyButton = flashCopyButton;
     const OC_SPINNER_HTML = '<span class="oc-spinner" aria-hidden="true"></span>';
@@ -2682,8 +2715,10 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       if (el) el.addEventListener('click', openDownloadedModal);
     });
     document.getElementById('dlCancelAllBtn').addEventListener('click', () => window.cancelDownload(''));
-    document.getElementById('dlClearBtn').addEventListener('click', async () => {
+    document.getElementById('dlClearBtn').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
       await api('/api/downloads/clear', 'POST', {});
+      flashButtonDone(btn, 'CLEARED', 1400);
       pollStatus();
     });
     document.getElementById('dlCloseBtn').addEventListener('click', () => {
@@ -2816,8 +2851,9 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       const lbl = document.getElementById('workerRamSliderLbl');
       if (lbl) lbl.textContent = `${pct}% (${fmtGbFromMb(mb)})`;
     });
-    document.getElementById('workerRamSaveBtn').addEventListener('click', async () => {
+    document.getElementById('workerRamSaveBtn').addEventListener('click', async (e) => {
       if (!state || !state.settings) return;
+      const btn = e.currentTarget;
       const sl = document.getElementById('workerRamSlider');
       const pct = parseInt(sl.value, 10) || 70;
       const totMb = (state.localNode && state.localNode.totalRamMb) || 8192;
@@ -2831,7 +2867,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
         await api('/api/local-worker/stop', 'POST', {});
         await startLocalWorkerWithVerification();
       } else {
-        toast(`LOCAL WORKER RAM CAP SET TO ${fmtGbFromMb(fixedMb)}`);
+        flashButtonDone(btn, 'APPLIED', 1600);
         pollStatus();
       }
     });
@@ -3008,16 +3044,15 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
 
     document.getElementById('refreshModelsBtn').addEventListener('click', async () => {
       const btn = document.getElementById('refreshModelsBtn');
-      btn.disabled = true;
+      setButtonBusy(btn, 'SCANNING', 'SCANNED');
       try {
         const res = await api('/api/models/rescan', 'POST', {});
         document.getElementById('modelSelect').dataset.sig = '';
         await pollStatus();
-        toast(`RESCANNED FOLDERS — FOUND ${res.count || 0} GGUF MODEL(S)`);
+        flashButtonDone(btn, `${res.count || 0} FOUND`, 1700);
       } catch (e) {
+        restoreButton(btn);
         toast('RESCAN ERROR: ' + e.message);
-      } finally {
-        btn.disabled = false;
       }
     });
 
@@ -3026,30 +3061,24 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       const b1 = document.getElementById('scanNowBtn');
       const b2 = document.getElementById('topoScanBtn');
       const sp = document.getElementById('topoRadarSpinner');
-      const prevB2 = b2 ? b2.innerHTML : '';
       activeScanRunning = true;
       if (sp) sp.classList.remove('hidden');
-      if (b1) b1.disabled = true;
-      if (b2) {
-        b2.disabled = true;
-        b2.innerHTML = `${OC_SPINNER_SM}<span>SCANNING</span>`;
-      }
+      setButtonBusy(b1, 'SCANNING', 'SCANNED');
+      setButtonBusy(b2, 'SCANNING', 'SCANNED');
       triggerTopologyRadarOnce();
-      toast('SCANNING LAN + DIRECT ETH + TAILSCALE...');
       try {
         const nodes = await api('/api/scan', 'POST', {});
         await pollStatus();
         const cnt = Array.isArray(nodes) ? nodes.length : ((state && state.workers && state.workers.length) || 0);
-        toast(cnt > 0 ? `SCAN COMPLETE — ${cnt} PEER(S) DETECTED` : 'SCAN COMPLETE — NO REMOTE PEERS FOUND');
+        const doneLbl = cnt > 0 ? `${cnt} PEER${cnt === 1 ? '' : 'S'}` : 'SCANNED';
+        flashButtonDone(b1, doneLbl, 1700);
+        flashButtonDone(b2, doneLbl, 1700);
       } catch (e) {
+        restoreButton(b1);
+        restoreButton(b2);
         toast('SCAN ERROR: ' + e.message);
       } finally {
         activeScanRunning = false;
-        if (b1) b1.disabled = false;
-        if (b2) {
-          b2.disabled = false;
-          b2.innerHTML = prevB2;
-        }
         if (sp && state && state.workers && state.workers.length > 0) sp.classList.add('hidden');
       }
     }
@@ -3084,8 +3113,9 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       flashCopyButton(e.currentTarget, document.getElementById('resolvedCmdBox').textContent, 'COPIED');
     });
 
-    document.getElementById('saveSettingsBtn').addEventListener('click', async () => {
+    document.getElementById('saveSettingsBtn').addEventListener('click', async (e) => {
       if (!state) return;
+      const btn = e.currentTarget;
       const s = state.settings;
       s.nodeName = document.getElementById('setNodeName').value.trim() || s.nodeName;
       s.modelsDirectory = document.getElementById('setModelsDir').value.trim() || 'models';
@@ -3115,7 +3145,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       s.inference.mlock = document.getElementById('setMlock').checked;
       s.inference.noMmap = document.getElementById('setNoMmap').checked;
       await api('/api/settings', 'POST', s);
-      toast('SETTINGS SAVED');
+      flashButtonDone(btn, 'SAVED', 1600);
       pollStatus();
     });
 
@@ -3171,15 +3201,17 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
     }
     document.getElementById('copyCoordLogsBtn').addEventListener('click', (e) => flashCopyButton(e.currentTarget, document.getElementById('coordLogBox').textContent, 'COPIED'));
     document.getElementById('copyWorkerLogsBtn').addEventListener('click', (e) => flashCopyButton(e.currentTarget, document.getElementById('workerLogBox').textContent, 'COPIED'));
-    document.getElementById('clearCoordLogsBtn').addEventListener('click', async () => {
+    document.getElementById('clearCoordLogsBtn').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
       await api('/api/logs/clear', 'POST', { target: 'coordinator' });
       await refreshLogs();
-      toast('CLEARED COORDINATOR LOGS');
+      flashButtonDone(btn, 'CLEARED', 1400);
     });
-    document.getElementById('clearWorkerLogsBtn').addEventListener('click', async () => {
+    document.getElementById('clearWorkerLogsBtn').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
       await api('/api/logs/clear', 'POST', { target: 'worker' });
       await refreshLogs();
-      toast('CLEARED WORKER LOGS');
+      flashButtonDone(btn, 'CLEARED', 1400);
     });
 
     // Chat (Live Token-by-Token SSE Streaming + AbortController Stop)
@@ -3360,10 +3392,10 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
         if (inp) { inp.value = btn.dataset.q || ''; sendChat(); }
       });
     });
-    document.getElementById('clearChatBtn').addEventListener('click', () => {
+    document.getElementById('clearChatBtn').addEventListener('click', (e) => {
       chatHistory = [];
       document.getElementById('chatMessages').innerHTML = '';
-      toast('STARTED NEW CHAT');
+      flashButtonDone(e.currentTarget, '', 1200);
     });
 
     function svgEsc(s) {
@@ -3747,8 +3779,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       const body = document.getElementById('directCableGuideBody');
       const diag = document.getElementById('directCableDiagBox');
       const cmds = document.getElementById('directCableStaticCmds');
-      btn.disabled = true;
-      btn.innerHTML = `${OC_SPINNER_SM}<span>PROBING...</span>`;
+      setButtonBusy(btn, 'PROBING', 'CHECKED');
       try {
         const info = await api('/api/network/direct-cable');
         await api('/api/scan', 'POST', {}).catch(() => {});
@@ -3770,14 +3801,10 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
             `macOS PC B  : ${info.staticFallback.macNodeB}\n` +
             `Linux PC B  : ${info.staticFallback.linuxNodeB}`;
         }
-        toast(info.zeroConfigReady
-          ? `DIRECT ETHERNET READY: ${info.directEthernetIp}`
-          : 'NO 169.254.x.y LINK YET — PLUG CABLE OR USE STATIC IP GUIDE');
+        flashButtonDone(btn, info.zeroConfigReady ? 'LINK UP' : 'CHECKED', 1800);
       } catch (e) {
+        restoreButton(btn);
         toast('CABLE CHECK ERROR: ' + e.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'CHECK CABLE';
       }
     });
 
@@ -3875,25 +3902,26 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       });
     }
 
-    async function saveCustomTensorSplit(val) {
+    async function saveCustomTensorSplit(val, triggerBtn) {
       if (!state) return;
       const box = document.getElementById('tsSlidersBox');
       if (box) { box.dataset.dirty = ''; box.dataset.sig = ''; }
       state.settings.customTensorSplit = (val || '').trim();
       await api('/api/settings', 'POST', state.settings);
-      toast(state.settings.customTensorSplit ? `TENSOR SPLIT SET: ${state.settings.customTensorSplit}` : 'TENSOR SPLIT: AUTO (RAM)');
+      if (triggerBtn) flashButtonDone(triggerBtn, 'APPLIED', 1500);
       pollStatus();
     }
 
-    document.getElementById('tsAutoBtn').addEventListener('click', () => saveCustomTensorSplit(''));
-    document.getElementById('tsEvenBtn').addEventListener('click', () => {
+    document.getElementById('tsAutoBtn').addEventListener('click', (e) => saveCustomTensorSplit('', e.currentTarget));
+    document.getElementById('tsEvenBtn').addEventListener('click', (e) => {
+      const btn = e.currentTarget;
       const allocs = (state && state.plan && state.plan.allocations) ? state.plan.allocations : [];
-      if (allocs.length < 2) { saveCustomTensorSplit(''); return; }
+      if (allocs.length < 2) { saveCustomTensorSplit('', btn); return; }
       const even = Math.round(100 / allocs.length);
-      saveCustomTensorSplit(allocs.map(() => even).join(','));
+      saveCustomTensorSplit(allocs.map(() => even).join(','), btn);
     });
-    document.getElementById('tsApplyBtn').addEventListener('click', () => {
-      saveCustomTensorSplit(document.getElementById('tsCustomInput').value);
+    document.getElementById('tsApplyBtn').addEventListener('click', (e) => {
+      saveCustomTensorSplit(document.getElementById('tsCustomInput').value, e.currentTarget);
     });
     document.getElementById('openLlamaUiBtn').addEventListener('click', () => {
       window.open(resolveActiveLlamaHttpBase() + '/', '_blank');
@@ -4016,10 +4044,11 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       document.getElementById('notifPanel').classList.add('hidden');
       syncTopPanelButtons();
     });
-    document.getElementById('notifClearBtn').addEventListener('click', () => {
+    document.getElementById('notifClearBtn').addEventListener('click', (e) => {
       notifHistory = [];
       notifUnread = false;
       renderNotifPanel();
+      flashButtonDone(e.currentTarget, 'CLEARED', 1400);
     });
 
     // Sidebar collapse toggle (persisted in localStorage)
@@ -4032,14 +4061,15 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       const collapsed = sbEl.classList.toggle('collapsed');
       localStorage.setItem('llamamesh_sb_collapsed', collapsed ? '1' : '0');
     });
-    document.getElementById('sbCheckUpdateBtn').addEventListener('click', async () => {
-      toast('CHECKING GITHUB RELEASES...');
-      const btn = document.getElementById('topUpdateBtn');
+    document.getElementById('sbCheckUpdateBtn').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      const topBtn = document.getElementById('topUpdateBtn');
+      setButtonBusy(btn, 'CHECKING', 'UP TO DATE');
       await checkAppUpdate(true);
-      if (btn && !btn.classList.contains('hidden')) {
-        toast(`UPDATE AVAILABLE: v${btn.dataset.ver} -- CLICK TOP UPDATE BUTTON`);
+      if (topBtn && !topBtn.classList.contains('hidden')) {
+        flashButtonDone(btn, `v${topBtn.dataset.ver} READY`, 2200);
       } else {
-        toast('YOU ARE ON THE LATEST VERSION');
+        flashButtonDone(btn, 'UP TO DATE', 1800);
       }
     });
 
