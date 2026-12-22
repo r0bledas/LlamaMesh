@@ -2242,13 +2242,23 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       const cLoadFill = document.getElementById('coordLoadBarFill');
       const loadPct = Math.max(0, Math.min(100, state.coordinatorLoadPct || 0));
       if (state.coordinatorRunning) {
-        cBadge.innerHTML = state.coordinatorHealthy ? `SERVING :${activePort}` : `${OC_SPINNER_SM}<span>LOADING ${loadPct}%</span>`;
-        cBadge.className = 'badge ' + (state.coordinatorHealthy ? 'badge-on' : 'badge-warn');
+        if (state.coordinatorHealthy) {
+          cBadge.textContent = `SERVING :${activePort}`;
+          cBadge.className = 'badge badge-on';
+        } else {
+          cBadge.className = 'badge badge-warn';
+          let lblSpan = cBadge.querySelector('.badge-lbl');
+          if (!lblSpan) {
+            cBadge.innerHTML = `${OC_SPINNER_SM}<span class="badge-lbl"></span>`;
+            lblSpan = cBadge.querySelector('.badge-lbl');
+          }
+          if (lblSpan) lblSpan.textContent = `LOADING ${loadPct}%`;
+        }
         if (cDot) {
           if (state.coordinatorHealthy) {
             cDot.className = 'status-dot-lg on';
             cDot.style.cssText = '';
-          } else {
+          } else if (!cDot.classList.contains('oc-spinner')) {
             cDot.className = 'oc-spinner';
             cDot.style.cssText = '--spinner-size:16px;color:#f59e0b;';
           }
@@ -2278,9 +2288,22 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       }
       const cBtn = document.getElementById('toggleCoordBtn');
       if (cBtn && !cBtn.dataset.busy) {
-        cBtn.innerHTML = state.coordinatorRunning
-          ? `${iconPause}<span>STOP COORDINATOR</span>`
-          : `${iconPlay}<span>START CLUSTER &amp; SERVE</span>`;
+        if (state.coordinatorRunning && !state.coordinatorHealthy) {
+          cBtn.className = 'btn btn-engine-lg';
+          cBtn.style.borderColor = '#f59e0b';
+          cBtn.style.color = '#f59e0b';
+          cBtn.innerHTML = `${CLOSE_ICON_SVG}<span>CANCEL LOADING (${loadPct}%)</span>`;
+        } else if (state.coordinatorRunning && state.coordinatorHealthy) {
+          cBtn.className = 'btn btn-engine-lg';
+          cBtn.style.borderColor = '';
+          cBtn.style.color = '';
+          cBtn.innerHTML = `${iconPause}<span>STOP COORDINATOR</span>`;
+        } else {
+          cBtn.className = 'btn btn-invert btn-engine-lg';
+          cBtn.style.borderColor = '';
+          cBtn.style.color = '';
+          cBtn.innerHTML = `${iconPlay}<span>START CLUSTER &amp; SERVE</span>`;
+        }
       }
 
       // Models dropdown
@@ -3589,7 +3612,9 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       roleEl.style.display = 'inline-flex';
       roleEl.style.alignItems = 'center';
       roleEl.style.gap = '7px';
-      roleEl.innerHTML = `${OC_SPINNER_SM}<span>ASSISTANT • EVALUATING PROMPT...</span>`;
+      // Mount Soft Radar spinner ONCE so timer/token updates never reset the APNG loop!
+      roleEl.innerHTML = `<span class="oc-spinner" style="--spinner-size:12px;color:#f59e0b;" aria-hidden="true"></span><span class="role-live-lbl">ASSISTANT • EVALUATING PROMPT...</span>`;
+      const roleLblEl = roleEl.querySelector('.role-live-lbl');
       const chatBox = document.getElementById('chatMessages');
 
       const sysTxt = (document.getElementById('chatSystemInput') && document.getElementById('chatSystemInput').value || '').trim();
@@ -3600,14 +3625,15 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       const t0 = performance.now();
       let firstTokenAt = 0;
       let fullReply = '';
+      let fullReasoning = '';
       let tokenChunks = 0;
       let usageTokens = 0;
 
       const tickId = setInterval(() => {
         if (!chatStreaming) return;
         const secs = ((performance.now() - t0) / 1000).toFixed(1);
-        if (tokenChunks === 0) {
-          roleEl.innerHTML = `${OC_SPINNER_SM}<span>ASSISTANT • EVALUATING PROMPT (${secs}s)...</span>`;
+        if (tokenChunks === 0 && roleLblEl) {
+          roleLblEl.textContent = `ASSISTANT • EVALUATING PROMPT (${secs}s)...`;
         }
       }, 250);
 
@@ -3645,19 +3671,28 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
                 usageTokens = obj.usage.completion_tokens;
               }
               const delta = obj.choices && obj.choices[0] && obj.choices[0].delta;
-              const piece = delta ? (delta.content || '') : '';
-              if (piece) {
+              const contentPiece = delta ? (delta.content || '') : '';
+              const reasonPiece = delta ? (delta.reasoning_content || delta.reasoning || '') : '';
+              if (contentPiece || reasonPiece) {
                 if (!firstTokenAt) firstTokenAt = performance.now();
-                fullReply += piece;
+                if (reasonPiece) fullReasoning += reasonPiece;
+                if (contentPiece) fullReply += contentPiece;
                 tokenChunks++;
                 const stickBottom = (chatBox.scrollHeight - chatBox.scrollTop - chatBox.clientHeight) < 48;
-                bodyEl.textContent = fullReply;
+                if (fullReasoning && !fullReply) {
+                  bodyEl.innerHTML = `<div style="color:var(--muted);border-left:2px solid #3f3f46;padding-left:10px;font-size:12px;">${esc(fullReasoning)}</div>`;
+                } else if (fullReasoning && fullReply) {
+                  bodyEl.innerHTML = `<details style="margin-bottom:8px;color:var(--muted);font-size:12px;"><summary style="cursor:pointer;font-family:var(--mono);font-size:10.5px;">THINKING PROCESS</summary><div style="border-left:2px solid #3f3f46;padding-left:10px;margin-top:6px;white-space:pre-wrap;">${esc(fullReasoning)}</div></details><div>${esc(fullReply)}</div>`;
+                } else {
+                  bodyEl.textContent = fullReply;
+                }
                 if (stickBottom) chatBox.scrollTop = chatBox.scrollHeight;
 
                 const genSec = Math.max(0.05, (performance.now() - firstTokenAt) / 1000);
                 const liveTps = (tokenChunks / genSec).toFixed(1);
                 const totSec = ((performance.now() - t0) / 1000).toFixed(1);
-                roleEl.innerHTML = `${OC_SPINNER_SM}<span>ASSISTANT • ${totSec}s • ~${liveTps} tok/s</span>`;
+                const phase = (reasonPiece && !fullReply) ? 'THINKING' : 'STREAMING';
+                if (roleLblEl) roleLblEl.textContent = `ASSISTANT • ${phase} • ${totSec}s • ~${liveTps} tok/s`;
               }
             } catch {}
           }
@@ -3667,8 +3702,13 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
         const finalCount = usageTokens || tokenChunks;
         const genWindow = firstTokenAt ? Math.max(0.05, (performance.now() - firstTokenAt) / 1000) : Math.max(0.1, (performance.now() - t0) / 1000);
         const finalTps = finalCount > 0 ? (finalCount / genWindow).toFixed(1) : '';
+        if (!fullReply && fullReasoning) fullReply = fullReasoning;
         if (!fullReply) fullReply = '(empty response)';
-        bodyEl.textContent = fullReply;
+        if (fullReasoning && fullReply !== fullReasoning) {
+          bodyEl.innerHTML = `<details style="margin-bottom:8px;color:var(--muted);font-size:12px;"><summary style="cursor:pointer;font-family:var(--mono);font-size:10.5px;">THINKING PROCESS</summary><div style="border-left:2px solid #3f3f46;padding-left:10px;margin-top:6px;white-space:pre-wrap;">${esc(fullReasoning)}</div></details><div>${esc(fullReply)}</div>`;
+        } else {
+          bodyEl.textContent = fullReply;
+        }
         chatHistory.push({ role: 'assistant', content: fullReply });
         roleEl.textContent = `ASSISTANT (${totalSec}s${finalTps ? ' • ' + finalTps + ' tok/s' : ''})`;
       } catch (e) {
