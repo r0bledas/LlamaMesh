@@ -1510,7 +1510,10 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
   <div class="top-right-stack" id="topRightStack">
     <div id="notifPanel" class="notif-panel hidden">
       <div class="dl-card-head">
-        <span>NOTIFICATIONS</span>
+        <span style="display:inline-flex;align-items:center;gap:7px;white-space:nowrap;flex-shrink:0;">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><path d="M8 2a4 4 0 0 0-4 4v2.6L2.7 11h10.6L12 8.6V6a4 4 0 0 0-4-4zM6.5 12.8a1.6 1.6 0 0 0 3 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>NOTIFICATIONS</span>
+        </span>
         <div class="dl-card-actions">
           <button class="btn btn-sm panel-clear-btn" id="notifClearBtn" type="button">CLEAR</button>
           <button class="icon-close-btn" id="notifCloseBtn" type="button" title="Close" aria-label="Close"><svg viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
@@ -1524,7 +1527,10 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
     <!-- Top-Right Download Manager Panel -->
     <aside id="dlCard" class="dl-card hidden" aria-label="Downloads">
       <div class="dl-card-head">
-        <span id="dlCardTitle" style="white-space:nowrap;flex-shrink:0;">DOWNLOADS</span>
+        <span style="display:inline-flex;align-items:center;gap:7px;white-space:nowrap;flex-shrink:0;">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><path d="M8 2.5v7.5m0 0l-3-3m3 3l3-3M2.5 12.5h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span id="dlCardTitle">DOWNLOADS</span>
+        </span>
         <div class="dl-card-actions">
           <button class="btn btn-sm" id="dlViewAllBtn" type="button" style="min-width:52px;height:26px;">FILES</button>
           <button class="btn btn-sm" id="dlCancelAllBtn" type="button" style="min-width:74px;height:26px;">CANCEL ALL</button>
@@ -2476,7 +2482,6 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
         sw => sw.host !== host && sw.id !== nodeId
       );
       await api('/api/settings', 'POST', state.settings);
-      toast(`UNPINNED WORKER ${host}`);
       pollStatus();
     };
     window.pullModel = async (target) => {
@@ -2698,7 +2703,6 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
     window.cancelDownload = async (id) => {
       try {
         await api('/api/downloads/cancel', 'POST', { id: id || '' });
-        toast(id ? 'DOWNLOAD CANCELLED' : 'ALL ACTIVE DOWNLOADS CANCELLED');
         pollStatus();
       } catch (e) { toast(e.message); }
     };
@@ -2758,7 +2762,6 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       state.settings.extraModelDirectories = cur;
       await api('/api/settings', 'POST', state.settings);
       document.getElementById('modelSelect').dataset.sig = '';
-      toast('LINKED FOLDER: ' + clean);
       pollStatus();
     };
 
@@ -2766,11 +2769,10 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       if (!state) return;
       const cur = Array.isArray(state.settings.extraModelDirectories) ? state.settings.extraModelDirectories.slice() : [];
       if (idx < 0 || idx >= cur.length) return;
-      const removed = cur.splice(idx, 1)[0];
+      cur.splice(idx, 1);
       state.settings.extraModelDirectories = cur;
       await api('/api/settings', 'POST', state.settings);
       document.getElementById('modelSelect').dataset.sig = '';
-      toast('REMOVED FOLDER: ' + removed);
       pollStatus();
     };
 
@@ -3099,7 +3101,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       });
       await api('/api/settings', 'POST', state.settings);
       document.getElementById('manualHostInp').value = '';
-      toast('PINNED WORKER ' + host);
+      flashButtonDone(document.getElementById('addManualWorkerBtn'), 'PINNED', 1400);
       pollStatus();
     });
 
@@ -3964,21 +3966,24 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       }
     });
 
-    // Interactive dark CSS hover popover + global click-to-copy for IPs, URLs & commands
-    function copyTextNow(txt) {
+    // Interactive dark CSS hover popover + global click-to-copy for IPs, URLs & commands (silent, no toast spam)
+    function copyTextNow(txt, el) {
       const clean = (txt || '').trim();
       if (!clean || clean === '--') return;
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(clean).then(() => toast('COPIED: ' + (clean.length > 52 ? clean.slice(0, 52) + '...' : clean)));
-      } else {
-        toast(clean);
+        navigator.clipboard.writeText(clean).catch(() => {});
+      }
+      if (el) {
+        const prevBorder = el.style.borderColor;
+        el.style.borderColor = '#f4f4f5';
+        setTimeout(() => { el.style.borderColor = prevBorder; }, 550);
       }
     }
 
     document.addEventListener('click', (e) => {
       const cp = e.target.closest('.copyable, .cmd-box');
       if (cp) {
-        copyTextNow(cp.dataset.copyVal || cp.textContent);
+        copyTextNow(cp.dataset.copyVal || cp.textContent, cp);
       }
     });
 
