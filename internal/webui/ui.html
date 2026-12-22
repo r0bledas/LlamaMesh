@@ -1051,6 +1051,7 @@
           <div class="sb-stat-row" title="Combined safe RAM budget available across all active nodes in the cluster"><span>RAM POOL</span><strong id="sbPoolRam">-- GB</strong></div>
           <div class="bar-track" style="height:6px;" title="Percentage of RAM Pool used by the currently selected model"><div class="bar-fill" id="sbFitBar" style="width:0%;"></div></div>
           <button class="btn btn-sm" id="sbSetupWizardBtn" type="button" style="width:100%;margin-top:4px;" title="Re-open the quick setup wizard for role, node name, RAM limit, and binaries">SETUP WIZARD</button>
+          <button class="btn btn-sm" id="sbQuitAppBtn" type="button" style="width:100%;color:#a1a1aa;border-color:#27272a;" title="Cleanly stop LlamaMesh, rpc-server, and llama-server on this device">QUIT LLAMAMESH</button>
         </div>
       </div>
     </aside>
@@ -2405,11 +2406,13 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
 
       // Topology + Sidebar stats + Top status badge
       renderTopologyGraph(state);
+      // Synced Cluster-Wide Pool RAM (identical across Coordinator and all Worker screens)
+      const clusterPoolMb = computeClusterPoolMb(loc, workers, clusterCoord, state.workerRunning);
       const sbPool = document.getElementById('sbPoolRam');
       const sbNodes = document.getElementById('sbNodesCnt');
       const sbBar = document.getElementById('sbFitBar');
       const topSt = document.getElementById('topClusterStatus');
-      if (sbPool) sbPool.textContent = ((plan.totalClusterMb || loc.safeRpcMemoryMb || 0) / 1024).toFixed(2) + ' GB';
+      if (sbPool) sbPool.textContent = (clusterPoolMb / 1024).toFixed(2) + ' GB';
       if (sbNodes) sbNodes.textContent = String(1 + workers.length);
       if (sbBar) sbBar.style.width = pct + '%';
       if (topSt) {
@@ -3848,6 +3851,27 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
 
     let seenTopoWorkerIds = new Set();
 
+    function computeClusterPoolMb(loc, peers, clusterCoord, localWorkerRunning) {
+      let total = 0;
+      const seen = new Set();
+      const addNode = (n) => {
+        if (!n || !n.nodeId || seen.has(n.nodeId)) return;
+        seen.add(n.nodeId);
+        total += Math.max(0, n.safeRpcMemoryMb || 0);
+      };
+      if (clusterCoord) addNode(clusterCoord);
+      if (loc && (!clusterCoord || clusterCoord.nodeId !== loc.nodeId) && (localWorkerRunning || loc.rpcPortReachable)) {
+        addNode(loc);
+      }
+      (peers || []).forEach(p => {
+        if (p && (p.rpcPortReachable || p.rpcRunning || p.isRawRpcOnly)) {
+          addNode(p);
+        }
+      });
+      if (total <= 0 && loc) total = loc.safeRpcMemoryMb || 0;
+      return total;
+    }
+
     function renderTopologyGraph(state) {
       const svg = document.getElementById('topologySvg');
       if (!svg || !state) return;
@@ -3872,7 +3896,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
         : ((clusterCoord && clusterCoord.activeAllocations) || plan.allocations || []);
       const clusterServing = coordIsLocal ? !!state.coordinatorRunning : !!(clusterCoord && clusterCoord.coordinatorRunning);
       const useMesh = effectiveAllocs.length > 1 || (coordIsLocal && plan.routingUsed === 'distributed-mesh');
-      const poolMb = plan.totalClusterMb || ([loc, ...peers].reduce((acc, n) => acc + (n.safeRpcMemoryMb || 0), 0));
+      const poolMb = computeClusterPoolMb(loc, peers, clusterCoord, state.workerRunning);
 
       if (nodesEl) nodesEl.textContent = `NODES: ${totalNodes}`;
       if (poolEl) poolEl.textContent = `POOL: ${fmtGbFromMb(poolMb)}`;
@@ -4660,6 +4684,14 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
     }
 
     document.getElementById('sbSetupWizardBtn').addEventListener('click', openOnboarding);
+    document.getElementById('sbQuitAppBtn').addEventListener('click', async () => {
+      try {
+        await api('/api/shutdown', 'POST', {});
+        toast('LLAMAMESH STOPPED CLEANLY — YOU CAN CLOSE THIS TAB', 8000);
+      } catch (e) {
+        toast('QUIT ERROR: ' + e.message);
+      }
+    });
     document.getElementById('obSkipBtn').addEventListener('click', closeOnboarding);
     document.getElementById('obRoleCoordBtn').addEventListener('click', () => {
       obRole = 'coordinator';

@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-const Version = "1.0.12"
+const Version = "1.0.13"
 
 type ClusterSettings struct {
 	NodeID                    string             `json:"nodeId"`

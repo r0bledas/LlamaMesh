@@ -574,6 +574,19 @@ func StartServer(mgr *runtime.Manager, bindAll bool) (string, error) {
 		writeJson(w, 200, st)
 	})
 
+	mux.HandleFunc("/api/shutdown", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeJson(w, 405, map[string]string{"error": "POST required"})
+			return
+		}
+		writeJson(w, 200, map[string]any{"ok": true, "message": "Shutting down LlamaMesh and all child engines..."})
+		go func() {
+			time.Sleep(250 * time.Millisecond)
+			mgr.Shutdown()
+			os.Exit(0)
+		}()
+	})
+
 	mux.HandleFunc("/api/update/apply", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			writeJson(w, 405, map[string]string{"error": "POST required"})

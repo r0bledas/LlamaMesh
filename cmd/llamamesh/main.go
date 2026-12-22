@@ -24,6 +24,7 @@ import (
 	"github.com/r0bledas/LlamaMesh/internal/models"
 	"github.com/r0bledas/LlamaMesh/internal/runtime"
 	"github.com/r0bledas/LlamaMesh/internal/sysinfo"
+	"github.com/r0bledas/LlamaMesh/internal/tray"
 	"github.com/r0bledas/LlamaMesh/internal/webui"
 )
 
@@ -358,6 +359,22 @@ func main() {
 }
 
 func runGui(mgr *runtime.Manager, bindAll bool, openBrowser bool) {
+	s := mgr.GetSettings()
+	// Single-instance guard: if LlamaMesh Studio is already running on this machine,
+	// open the existing Studio URL instead of spawning a duplicate conflicting daemon!
+	existingURL := fmt.Sprintf("http://127.0.0.1:%d", s.WebGuiPort)
+	hc := &http.Client{Timeout: 450 * time.Millisecond}
+	if resp, err := hc.Get(existingURL + "/api/status"); err == nil {
+		_ = resp.Body.Close()
+		if resp.StatusCode == 200 {
+			fmt.Printf("LlamaMesh Studio is already running at %s (prevented duplicate instance).\n", existingURL)
+			if openBrowser {
+				sysinfo.OpenBrowser(existingURL)
+			}
+			return
+		}
+	}
+
 	if err := mgr.StartAgentServer(); err != nil {
 		fmt.Fprintf(os.Stderr, "[WARN] Agent port notice: %v\n", err)
 	}
@@ -365,7 +382,6 @@ func runGui(mgr *runtime.Manager, bindAll bool, openBrowser bool) {
 	if err != nil {
 		fatalf("Failed starting Web Studio: %v", err)
 	}
-	s := mgr.GetSettings()
 	prim, _, _ := sysinfo.GetLocalIPv4s()
 	fmt.Printf("LLAMAMESH STUDIO LIVE\n")
 	fmt.Printf("  Local UI   : %s\n", url)
@@ -373,7 +389,11 @@ func runGui(mgr *runtime.Manager, bindAll bool, openBrowser bool) {
 		fmt.Printf("  LAN UI     : http://%s:%d\n", prim, s.WebGuiPort)
 	}
 	fmt.Printf("  Agent/UDP  : :%d (TCP) / :%d (UDP Discovery)\n", s.AgentPort, s.DiscoveryPort)
-	fmt.Println("  Press Ctrl+C to stop.")
+	fmt.Println("  Press Ctrl+C or use the system tray / Quit button to stop cleanly.")
+	tray.Start(url, func() {
+		mgr.Shutdown()
+		os.Exit(0)
+	})
 	if openBrowser {
 		sysinfo.OpenBrowser(url)
 	}
