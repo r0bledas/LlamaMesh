@@ -1320,14 +1320,16 @@ func (m *Manager) AutoImportExternalModelDirs() ([]string, error) {
 	return added, nil
 }
 
-func (m *Manager) ProvisionRemoteWorker(host string, agentPort int, pin string) error {
+func (m *Manager) ProvisionRemoteWorker(host string, agentPort int, pin string, source string) error {
 	s := m.GetSettings()
-	depot := binaries.InspectDepot(s.ResolveDepotDir())
 	bodyMap := map[string]string{}
-	if len(depot.LlamaCppFiles) > 0 {
-		prim, _, _ := sysinfo.GetLocalIPv4s()
-		if prim != "" && prim != "127.0.0.1" {
-			bodyMap["peerDepotUrl"] = fmt.Sprintf("http://%s:%d", prim, s.AgentPort)
+	if !strings.EqualFold(strings.TrimSpace(source), "github") {
+		depot := binaries.InspectDepot(s.ResolveDepotDir())
+		if len(depot.LlamaCppFiles) > 0 {
+			prim, _, _ := sysinfo.GetLocalIPv4s()
+			if prim != "" && prim != "127.0.0.1" {
+				bodyMap["peerDepotUrl"] = fmt.Sprintf("http://%s:%d", prim, s.AgentPort)
+			}
 		}
 	}
 	rawBody, _ := json.Marshal(bodyMap)

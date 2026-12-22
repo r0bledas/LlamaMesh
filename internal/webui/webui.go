@@ -251,12 +251,13 @@ func StartServer(mgr *runtime.Manager, bindAll bool) (string, error) {
 		var req struct {
 			Host      string `json:"host"`
 			AgentPort int    `json:"agentPort"`
+			Source    string `json:"source"` // "depot" (default) or "github"
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			writeJson(w, 400, map[string]string{"error": err.Error()})
 			return
 		}
-		if err := mgr.ProvisionRemoteWorker(req.Host, req.AgentPort, mgr.GetSettings().AuthPin); err != nil {
+		if err := mgr.ProvisionRemoteWorker(req.Host, req.AgentPort, mgr.GetSettings().AuthPin, req.Source); err != nil {
 			writeJson(w, 500, map[string]string{"error": err.Error()})
 			return
 		}

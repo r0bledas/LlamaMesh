@@ -1734,6 +1734,20 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
     </div>
   </div>
 
+  <!-- /raudesign Fix Missing Engine Modal -->
+  <div id="fixEngineModal" class="modal-scrim hidden" role="dialog" aria-modal="true" aria-label="Install Engine">
+    <div class="modal-box" style="width:520px;max-height:80vh;">
+      <div class="modal-head">
+        <span style="display:inline-flex;align-items:center;gap:7px;">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" style="color:#ef4444;"><path d="M8 1.8L14.4 13.2H1.6L8 1.8z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6.1v3.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.4" r="0.8" fill="currentColor"/></svg>
+          <span id="fixEngineTitle">INSTALL LLAMA.CPP ENGINE</span>
+        </span>
+        <button class="icon-close-btn" id="fixEngineCloseBtn" type="button" title="Close" aria-label="Close"><svg viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
+      </div>
+      <div class="modal-body" id="fixEngineBody" style="gap:12px;"></div>
+    </div>
+  </div>
+
   <!-- /raudesign Downloaded Files Viewer Modal -->
   <div id="downloadedModal" class="modal-scrim hidden" role="dialog" aria-modal="true" aria-label="Downloaded Files">
     <div class="modal-box">
@@ -2326,17 +2340,14 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
           if (w.rpcPortReachable) delete peerTransitionState[w.primaryIp];
           if (!missingEng && peerTransitionState[w.primaryIp] === 'installing') delete peerTransitionState[w.primaryIp];
           const pTrans = peerTransitionState[w.primaryIp] || '';
-          const warnPopAttr = missingEng
-            ? `class="lm-hover-info" style="display:inline-flex;align-items:center;cursor:pointer;" data-pop-title="MISSING LLAMA.CPP ENGINE" data-pop-body="${esc(w.nodeName)} does not have llama.cpp installed yet, so it cannot run RPC layers. Click below to push and install the engine directly from this PC's LAN depot (or GitHub fallback)." data-pop-fix-host="${esc(w.primaryIp)}" data-pop-fix-port="${w.agentPort}" data-pop-fix-label="INSTALL ENGINE (FIX)"`
-            : '';
           const badgeCls = w.rpcPortReachable ? 'badge-on' : (pTrans ? 'badge-warn' : '');
           const badgeTxt = w.rpcPortReachable
             ? 'RPC READY'
             : (pTrans === 'installing' ? 'INSTALLING...' : (pTrans === 'starting' ? 'STARTING...' : (missingEng ? 'NO ENGINE' : 'IDLE AGENT')));
           return `
-          <div class="node-card" style="${pTrans ? 'border-color:#f59e0b;' : ''}">
+          <div class="node-card" style="${pTrans ? 'border-color:#f59e0b;' : (missingEng ? 'border-color:#ef4444;' : '')}">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-              <strong style="display:inline-flex;align-items:center;gap:6px;font-size:13.5px;">${missingEng && !pTrans ? `<span ${warnPopAttr}>${WARN_RED_ICON_SVG}</span>` : ''}${esc(w.nodeName)}${w.linkType === 'direct-ethernet' ? `<span class="ts-pill" title="Direct Ethernet Cable (${esc(w.primaryIp)})">${ETHERNET_ICON_SVG}<span>ETH</span></span>` : ''}${(allowTs && w.tailscaleIp) ? `<span class="ts-pill" title="Tailscale: ${esc(w.tailscaleIp)}">${TAILSCALE_ICON_SVG}<span>TS</span></span>` : ''}</strong>
+              <strong style="display:inline-flex;align-items:center;gap:6px;font-size:13.5px;">${missingEng && !pTrans ? WARN_RED_ICON_SVG : ''}${esc(w.nodeName)}${w.linkType === 'direct-ethernet' ? `<span class="ts-pill" title="Direct Ethernet Cable (${esc(w.primaryIp)})">${ETHERNET_ICON_SVG}<span>ETH</span></span>` : ''}${(allowTs && w.tailscaleIp) ? `<span class="ts-pill" title="Tailscale: ${esc(w.tailscaleIp)}">${TAILSCALE_ICON_SVG}<span>TS</span></span>` : ''}</strong>
               <span class="badge ${badgeCls}">${pTrans ? OC_SPINNER_SM : ''}<span>${badgeTxt}</span></span>
             </div>
             <div class="kv-row"><span>Endpoint</span><strong class="copyable">${esc(w.primaryIp)}:${w.rpcPort}</strong></div>
@@ -2344,11 +2355,12 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
             <div class="kv-row"><span>Shared RAM</span><strong>${fmtGbFromMb(w.safeRpcMemoryMb)} (${w.safeRpcMemoryMb} MB)</strong></div>
             <div class="kv-row"><span>Platform / Ping</span><strong>${esc(w.platformTag)} • ${w.latencyMs >= 0 ? Number(w.latencyMs).toFixed(1) + ' ms' : '--'}</strong></div>
             <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap;">
-              ${!w.isRawRpcOnly && w.agentPort > 0 ? `
+              ${!w.isRawRpcOnly && w.agentPort > 0 ? (missingEng ? `
+                <button class="btn btn-invert btn-sm" onclick="openFixEngineModal('${esc(w.nodeName)}', '${esc(w.primaryIp)}', ${w.agentPort})">FIX ENGINE</button>
+              ` : `
                 <button class="btn btn-sm" onclick="remoteWorker('${esc(w.primaryIp)}', ${w.agentPort}, true, this)">START RPC</button>
                 <button class="btn btn-sm" onclick="remoteWorker('${esc(w.primaryIp)}', ${w.agentPort}, false, this)">STOP RPC</button>
-                ${w.llamaVersion === 'not installed' ? `<button class="btn btn-invert btn-sm" onclick="provisionWorker('${esc(w.primaryIp)}', ${w.agentPort}, this)">INSTALL ENGINE</button>` : ''}
-              ` : ''}
+              `) : ''}
               ${isSaved ? `<button class="btn btn-sm" onclick="unpinSavedWorker('${esc(w.primaryIp)}', '${esc(w.nodeId)}')" title="Remove pinned worker">UNPIN</button>` : ''}
             </div>
           </div>
@@ -2624,18 +2636,58 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
         renderState();
       }
     };
-    window.provisionWorker = async (host, agentPort, btnEl) => {
+    window.openFixEngineModal = (nodeName, host, agentPort) => {
+      const modal = document.getElementById('fixEngineModal');
+      const title = document.getElementById('fixEngineTitle');
+      const body = document.getElementById('fixEngineBody');
+      if (!modal || !body) return;
+      const localName = (state && state.localNode && state.localNode.nodeName) || 'This PC';
+      const depotCount = (state && state.depot && state.depot.llamaCppFiles) ? state.depot.llamaCppFiles.length : 0;
+      if (title) title.textContent = `FIX MISSING ENGINE // ${String(nodeName || host).toUpperCase()}`;
+      body.innerHTML = `
+        <div style="font-size:12.5px;color:var(--off);line-height:1.5;">
+          <strong>${esc(nodeName || host)}</strong> (${esc(host)}) does not have <strong>llama.cpp</strong> installed yet, so it cannot run RPC layers. Choose how to install it:
+        </div>
+        ${depotCount > 0 ? `
+        <div class="node-card" style="border-color:#f4f4f5;gap:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <strong style="font-size:13px;">Pull from ${esc(localName)} (Local LAN Depot)</strong>
+            <span class="badge badge-on">FASTEST • ${depotCount} CACHED</span>
+          </div>
+          <div style="font-size:11.5px;color:var(--muted);">Transfers the preloaded llama.cpp bundle directly over your local network from ${esc(localName)} — no internet download needed.</div>
+          <button class="btn btn-invert" type="button" onclick="provisionWorker('${esc(host)}', ${agentPort}, this, 'depot'); closeFixEngineModal();">INSTALL FROM ${esc(localName.toUpperCase())}</button>
+        </div>` : ''}
+        <div class="node-card" style="gap:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <strong style="font-size:13px;">Download from GitHub (Official llama.cpp)</strong>
+            <span class="badge">INTERNET</span>
+          </div>
+          <div style="font-size:11.5px;color:var(--muted);">${esc(nodeName || host)} downloads the latest official llama.cpp release directly from GitHub.</div>
+          <button class="btn ${depotCount === 0 ? 'btn-invert' : ''}" type="button" onclick="provisionWorker('${esc(host)}', ${agentPort}, this, 'github'); closeFixEngineModal();">DOWNLOAD FROM GITHUB</button>
+        </div>
+      `;
+      modal.classList.remove('hidden');
+    };
+    window.closeFixEngineModal = () => {
+      const m = document.getElementById('fixEngineModal');
+      if (m) m.classList.add('hidden');
+    };
+    document.getElementById('fixEngineCloseBtn').addEventListener('click', window.closeFixEngineModal);
+    document.getElementById('fixEngineModal').addEventListener('click', (e) => {
+      if (e.target.id === 'fixEngineModal') window.closeFixEngineModal();
+    });
+
+    window.provisionWorker = async (host, agentPort, btnEl, source) => {
       if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'INSTALLING...'; }
       peerTransitionState[host] = 'installing';
       renderState();
       try {
-        await api('/api/provision-worker', 'POST', { host, agentPort });
-        toast(`PUSHING LLAMA.CPP ENGINE TO ${host} FROM LAN DEPOT...`);
+        await api('/api/provision-worker', 'POST', { host, agentPort, source: source || 'depot' });
         setTimeout(pollStatus, 1800);
       } catch (e) {
         delete peerTransitionState[host];
         toast('PROVISION ERROR: ' + e.message, 6500);
-        if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'INSTALL ENGINE'; }
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'FIX ENGINE'; }
         renderState();
       }
     };
@@ -3920,7 +3972,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
             <circle cx="${wX + 14}" cy="${wy + 14}" r="4" fill="${w.rpcPortReachable ? '#22c55e' : (wStarting ? '#f59e0b' : (missingEngTopo ? '#ef4444' : '#71717a'))}"/>
             <text x="${wX + 25}" y="${wy + 18}" fill="${wStarting ? '#f59e0b' : '#f4f4f5'}" font-size="10.5" font-weight="700" class="topo-mono">RPC WORKER // NODE</text>
             <text x="${wX + wW - 12}" y="${wy + 18}" fill="${w.rpcPortReachable ? '#f4f4f5' : (wStarting ? '#f59e0b' : (missingEngTopo ? '#ef4444' : '#a1a1aa'))}" font-size="10.5" font-weight="700" text-anchor="end" class="topo-mono">${w.rpcPortReachable ? 'RPC READY :' + w.rpcPort : (wStarting ? (wTrans === 'installing' ? 'INSTALLING...' : 'STARTING...') : (missingEngTopo ? 'NO ENGINE' : 'STOPPED :' + w.rpcPort))}</text>
-            ${(missingEngTopo && !wStarting) ? `<g class="lm-hover-info" style="cursor:pointer;" data-pop-title="MISSING LLAMA.CPP ENGINE" data-pop-body="${svgEsc(w.nodeName)} does not have llama.cpp installed yet. Click below to install it directly from this PC's LAN depot (or GitHub fallback)." data-pop-fix-host="${svgEsc(hostIp)}" data-pop-fix-port="${w.agentPort}" data-pop-fix-label="INSTALL ENGINE (FIX)" transform="translate(${wX + 14}, ${wy + 41})"><path d="M8 1.5L14.5 13.2H1.5L8 1.5z" fill="none" stroke="#ef4444" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 5.8v3.5" stroke="#ef4444" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.3" r="0.85" fill="#ef4444"/></g>` : ''}
+            ${(missingEngTopo && !wStarting) ? `<g transform="translate(${wX + 14}, ${wy + 41})"><path d="M8 1.5L14.5 13.2H1.5L8 1.5z" fill="none" stroke="#ef4444" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 5.8v3.5" stroke="#ef4444" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.3" r="0.85" fill="#ef4444"/></g>` : ''}
             <text x="${wX + ((missingEngTopo && !wStarting) ? 36 : 14)}" y="${wy + 56}" fill="#f4f4f5" font-size="18" font-weight="700">${svgEsc(truncTxt(w.nodeName, 19))}</text>
             ${w.isLocalSelf ? `<rect x="${wX + wW - 54}" y="${wy + 40}" width="40" height="18" rx="3" fill="#f4f4f5"/><text x="${wX + wW - 34}" y="${wy + 53}" fill="#09090b" font-size="9.5" font-weight="700" text-anchor="middle" class="topo-mono">YOU</text>` : ''}
             <text x="${wX + 14}" y="${wy + 77}" fill="#a1a1aa" font-size="11.5" class="topo-mono">${svgEsc(ep)}  •  ${svgEsc(truncTxt(w.platformTag || 'worker', 18))}</text>
@@ -3930,7 +3982,11 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
             <text x="${wX + wW - 14}" y="${wy + 101}" fill="#f4f4f5" font-size="11.5" font-weight="700" text-anchor="end" class="topo-mono">${svgEsc(fmtGbFromMb(sliceMb))} (${slicePct.toFixed(1)}%)</text>
             <rect x="${wX + 14}" y="${wy + 109}" width="${wW - 28}" height="8" rx="2" fill="#09090b" stroke="#3f3f46" stroke-width="1"/>
             <rect x="${wX + 14}" y="${wy + 109}" width="${wBarW}" height="8" rx="2" fill="${activeLink ? '#f4f4f5' : '#71717a'}"/>
-            ${canManage ? `
+            ${canManage ? (missingEngTopo ? `
+            <g style="cursor:pointer;" onclick="openFixEngineModal('${esc(w.nodeName)}', '${esc(hostIp)}', ${w.agentPort})">
+              <rect x="${wX + 14}" y="${wy + 127}" width="112" height="21" rx="3" fill="#ef4444" stroke="#ef4444" stroke-width="1"/>
+              <text x="${wX + 70}" y="${wy + 141}" fill="#ffffff" font-size="9.5" font-weight="700" text-anchor="middle" class="topo-mono">FIX ENGINE</text>
+            </g>` : `
             <g style="cursor:pointer;" onclick="${toggleRpcAction}">
               <rect x="${wX + 14}" y="${wy + 127}" width="104" height="21" rx="3" fill="${w.rpcPortReachable ? '#18181b' : '#f4f4f5'}" stroke="${w.rpcPortReachable ? '#52525b' : '#f4f4f5'}" stroke-width="1"/>
               <text x="${wX + 66}" y="${wy + 141}" fill="${w.rpcPortReachable ? '#e4e4e7' : '#09090b'}" font-size="9.5" font-weight="700" text-anchor="middle" class="topo-mono">${w.rpcPortReachable ? 'STOP RPC' : 'START RPC'}</text>
@@ -3938,7 +3994,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
             <g style="cursor:pointer;" onclick="${makeCoordAction}">
               <rect x="${wX + wW - 134}" y="${wy + 127}" width="120" height="21" rx="3" fill="#09090b" stroke="#52525b" stroke-width="1"/>
               <text x="${wX + wW - 74}" y="${wy + 141}" fill="#e4e4e7" font-size="9.5" font-weight="700" text-anchor="middle" class="topo-mono">MAKE COORDINATOR</text>
-            </g>` : `
+            </g>`) : `
             <text x="${wX + 14}" y="${wy + 141}" fill="#a1a1aa" font-size="11" class="topo-mono">External Raw RPC  •  Latency: ${svgEsc(latTxt)}</text>`}
           </g>
         `);
