@@ -3599,6 +3599,8 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
         </g>`;
     }
 
+    let seenTopoWorkerIds = new Set();
+
     function renderTopologyGraph(state) {
       const svg = document.getElementById('topologySvg');
       if (!svg || !state) return;
@@ -3780,6 +3782,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       }
 
       if (alone) {
+        seenTopoWorkerIds = new Set();
         linksLayer.style.opacity = '0';
         workersLayer.style.opacity = '0';
         linksLayer.innerHTML = '';
@@ -3792,8 +3795,11 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       const startY = Math.max(16, Math.round((H - totalStackH) / 2));
       const linkParts = [];
       const workerParts = [];
+      const nextWorkerIds = new Set();
 
       meshWorkers.forEach((w, idx) => {
+        nextWorkerIds.add(w.nodeId);
+        const enterCls = seenTopoWorkerIds.has(w.nodeId) ? '' : ' class="topo-worker-enter"';
         const wy = startY + idx * (wH + 18);
         const wCenterY = wy + wH / 2;
         const hostIp = w.primaryIp || w.tailscaleIp;
@@ -3825,7 +3831,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
         const wBorder = activeLink ? '#f4f4f5' : '#52525b';
 
         workerParts.push(`
-          <g class="topo-worker-enter">
+          <g${enterCls}>
             <g ${clickAttr}>
               <rect class="topo-box" x="${wX}" y="${wy}" width="${wW}" height="${wH}" rx="4" fill="#111114" stroke="${wBorder}" stroke-width="${activeLink ? '1.6' : '1.2'}" ${w.rpcPortReachable ? '' : 'stroke-dasharray="4,3"'}/>
               <path class="topo-card-hdr" d="${svgTopRoundedPath(wX + 0.6, wy + 0.6, wW - 1.2, 25.4, 3.4)}" fill="${w.rpcPortReachable ? '#18181b' : '#141418'}"/>
@@ -3855,6 +3861,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
 
       linksLayer.innerHTML = linkParts.join('');
       workersLayer.innerHTML = workerParts.join('');
+      seenTopoWorkerIds = nextWorkerIds;
       linksLayer.style.opacity = '1';
       workersLayer.style.opacity = '1';
     }
