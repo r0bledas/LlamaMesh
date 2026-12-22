@@ -2829,13 +2829,8 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
 
     async function setDeviceRole(role, targetHost, startEngine) {
       try {
-        const label = targetHost ? `TRANSFERRING COORDINATOR TO ${targetHost}...` : `SWITCHING ROLE TO ${role.toUpperCase()}...`;
-        toast(label);
         await api('/api/role', 'POST', { role, targetHost: targetHost || '', startEngine: !!startEngine });
         await pollStatus();
-        toast(targetHost
-          ? `COORDINATOR SET TO ${targetHost} — THIS DEVICE IS WORKER`
-          : `THIS DEVICE IS NOW ${role.toUpperCase()}`);
       } catch (e) {
         toast('ROLE SWITCH ERROR: ' + e.message, 6500);
       }
