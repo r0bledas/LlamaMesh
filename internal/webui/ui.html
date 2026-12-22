@@ -1740,7 +1740,9 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       <div class="modal-head">
         <span id="downloadedModalTitle">DOWNLOADED FILES // DEPOT &amp; MODELS</span>
         <div style="display:flex;gap:8px;align-items:center;">
-          <input id="downloadedFilterInp" class="input" placeholder="Search files..." style="width:220px;">
+          <input id="downloadedFilterInp" class="input" placeholder="Search files..." style="width:190px;">
+          <button class="btn btn-sm" id="downloadedCheckUpdBtn" type="button" style="min-width:118px;">CHECK UPDATES</button>
+          <button class="btn btn-invert btn-sm" id="downloadedUpdateAllBtn" type="button" style="min-width:96px;">UPDATE ALL</button>
           <button class="icon-close-btn" id="downloadedCloseBtn" type="button" title="Close" aria-label="Close"><svg viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
         </div>
       </div>
@@ -2522,9 +2524,10 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       const meshHtml = meshFiles.map(f => `
         <div class="file-row">
           <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(f.name)}</span>
-          <div style="display:flex;gap:8px;align-items:center;">
+          <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
+            <span class="badge badge-on" style="min-width:74px;height:20px;">CACHED</span>
             <span class="dl-tag dl-tag-hi">${f.sizeMb} MB</span>
-            <a class="btn btn-sm" href="/depot/files/llamamesh/${encodeURIComponent(f.name)}" target="_blank" rel="noopener">GET</a>
+            <a class="btn btn-sm" href="/depot/files/llamamesh/${encodeURIComponent(f.name)}" download="${esc(f.name)}" title="Save a copy of this cached file from the LAN depot">EXPORT</a>
           </div>
         </div>
       `).join('');
@@ -2532,9 +2535,10 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       const llamaHtml = llamaFiles.map(f => `
         <div class="file-row">
           <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(f.name)}</span>
-          <div style="display:flex;gap:8px;align-items:center;">
+          <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
+            <span class="badge badge-on" style="min-width:74px;height:20px;">CACHED</span>
             <span class="dl-tag dl-tag-hi">${f.sizeMb} MB</span>
-            <a class="btn btn-sm" href="/depot/files/llama.cpp/${encodeURIComponent(f.name)}" target="_blank" rel="noopener">GET</a>
+            <a class="btn btn-sm" href="/depot/files/llama.cpp/${encodeURIComponent(f.name)}" download="${esc(f.name)}" title="Save a copy of this cached archive from the LAN depot">EXPORT</a>
           </div>
         </div>
       `).join('');
@@ -2542,7 +2546,8 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       const modelsHtml = ggufModels.map(m => `
         <div class="file-row">
           <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(m.filePath)}">${esc(m.fileName)}</span>
-          <div style="display:flex;gap:8px;align-items:center;">
+          <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
+            <span class="badge badge-on" style="min-width:74px;height:20px;">ON DISK</span>
             <span class="dl-tag">${esc(m.quantization || 'GGUF')}</span>
             <span class="dl-tag dl-tag-hi">${m.sizeGb} GB</span>
           </div>
@@ -2871,6 +2876,39 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       setDownloadsPanel(false);
     });
     document.getElementById('downloadedCloseBtn').addEventListener('click', closeDownloadedModal);
+    document.getElementById('downloadedCheckUpdBtn').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      const topBtn = document.getElementById('topUpdateBtn');
+      setButtonBusy(btn, 'CHECKING', 'UP TO DATE');
+      try {
+        await checkAppUpdate(true);
+        const freshDep = await api('/api/depot/status');
+        if (state && freshDep) state.depot = freshDep;
+        renderDownloadedModal();
+        if (topBtn && !topBtn.classList.contains('hidden')) {
+          flashButtonDone(btn, `v${topBtn.dataset.ver} READY`, 2200);
+        } else {
+          flashButtonDone(btn, 'UP TO DATE', 1800);
+        }
+      } catch (err) {
+        restoreButton(btn);
+        toast('UPDATE CHECK ERROR: ' + err.message);
+      }
+    });
+    document.getElementById('downloadedUpdateAllBtn').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      setButtonBusy(btn, 'QUEUING', 'QUEUED');
+      try {
+        await api('/api/preload-depot', 'POST', { target: 'all' });
+        closeDownloadedModal();
+        setDownloadsPanel(true);
+        await pollStatus();
+        flashButtonDone(btn, 'QUEUED', 1500);
+      } catch (err) {
+        restoreButton(btn);
+        toast('UPDATE ALL ERROR: ' + err.message);
+      }
+    });
     document.getElementById('downloadedFilterInp').addEventListener('input', renderDownloadedModal);
     document.getElementById('downloadedModal').addEventListener('click', (e) => {
       if (e.target.id === 'downloadedModal') closeDownloadedModal();
