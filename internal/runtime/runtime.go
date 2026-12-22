@@ -300,8 +300,11 @@ func (m *Manager) StatusSummary() map[string]any {
 	activePort := m.ActiveCoordinatorPort()
 	coordHealthy := false
 	if cRun {
-		ok, _ := sysinfo.ProbeTcp("127.0.0.1", activePort, 200*time.Millisecond)
-		coordHealthy = ok
+		hc := &http.Client{Timeout: 350 * time.Millisecond}
+		if hr, err := hc.Get(fmt.Sprintf("http://127.0.0.1:%d/health", activePort)); err == nil {
+			coordHealthy = hr.StatusCode == 200
+			_ = hr.Body.Close()
+		}
 	}
 
 	exeDir, canExePortable := models.ExecutableDir()

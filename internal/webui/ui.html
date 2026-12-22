@@ -2199,7 +2199,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
         cBadge.className = 'badge';
         if (cDot) cDot.className = 'status-dot-lg';
         if (cHero) cHero.textContent = state.selectedModel
-          ? `Ready to Host — ${truncTxt(cleanSelModel, 36)}`
+          ? truncTxt(cleanSelModel, 44)
           : 'No Local GGUF Found — Open Models Hub';
       }
       const cBtn = document.getElementById('toggleCoordBtn');
@@ -2253,7 +2253,12 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       document.getElementById('fitBarFill').style.width = pct + '%';
       const allocBox = document.getElementById('allocationsBox');
       if (allocBox) {
-        allocBox.innerHTML = (plan.allocations || []).map(a =>
+        const sortedAllocs = (plan.allocations || []).slice().sort((a, b) => {
+          const al = a.endpoint === 'local' ? 0 : 1;
+          const bl = b.endpoint === 'local' ? 0 : 1;
+          return al - bl;
+        });
+        allocBox.innerHTML = sortedAllocs.map(a =>
           `<div class="kv-row"><span>${esc(a.name)} (${esc(a.endpoint)})</span><strong>${fmtGbFromMb(a.contributedMb)} • ${a.splitPercent}%</strong></div>`
         ).join('');
       }
@@ -3894,7 +3899,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
           <line x1="0.6" y1="28" x2="${cW - 0.6}" y2="28" stroke="${bdr}" stroke-width="1"/>
           <circle cx="14" cy="14" r="4" fill="${cServing ? '#16a34a' : (cStarting ? '#f59e0b' : '#71717a')}"/>
           <text x="25" y="18" fill="${cServing ? '#09090b' : (cStarting ? '#f59e0b' : '#f4f4f5')}" font-size="10.5" font-weight="700" class="topo-mono">COORDINATOR // HUB</text>
-          <text x="${cW - 12}" y="18" fill="${cServing ? '#09090b' : (cStarting ? '#f59e0b' : '#a1a1aa')}" font-size="10.5" font-weight="700" text-anchor="end" class="topo-mono">${cServing ? 'SERVING :' + cPort : (cStarting ? 'STARTING :' + cPort : 'STANDBY :' + cPort)}</text>
+          <text x="${cW - 12}" y="18" fill="${cServing ? '#09090b' : (cStarting ? '#f59e0b' : '#a1a1aa')}" font-size="10.5" font-weight="700" text-anchor="end" class="topo-mono">${cServing ? 'SERVING :' + cPort : (cStarting ? 'LOADING MODEL :' + cPort : 'STANDBY :' + cPort)}</text>
           <text x="14" y="56" fill="#f4f4f5" font-size="18" font-weight="700">${svgEsc(truncTxt(cNode.nodeName || 'COORDINATOR', 21))}</text>
           ${coordIsLocal ? `<rect x="${cW - 54}" y="40" width="40" height="18" rx="3" fill="#f4f4f5"/><text x="${cW - 34}" y="53" fill="#09090b" font-size="9.5" font-weight="700" text-anchor="middle" class="topo-mono">YOU</text>` : ''}
           <text x="14" y="77" fill="#a1a1aa" font-size="11.5" class="topo-mono">${svgEsc(cNode.primaryIp || '127.0.0.1')}  •  ${svgEsc(truncTxt(cNode.gpuSummary || 'CPU', 25))}</text>
