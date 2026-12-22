@@ -3669,7 +3669,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
 
       const W = 1120;
       const cW = 390, cH = 158;
-      const wX = 682, wW = 390, wH = 116;
+      const wX = 682, wW = 390, wH = 158;
       const workerCount = Math.max(1, meshWorkers.length);
       const H = peers.length === 0 ? 244 : Math.max(244, workerCount * (wH + 18) + 34);
       const midY = H / 2;
@@ -3825,36 +3825,42 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
         `);
 
         const canRemoteManage = !w.isLocalSelf && !w.isRawRpcOnly && w.agentPort > 0;
-        const clickAttr = w.isLocalSelf
-          ? `class="topo-node-click" onclick="document.getElementById('toggleWorkerBtn').click()"`
-          : (canRemoteManage ? `class="topo-node-click" onclick="remoteWorker('${esc(hostIp)}', ${w.agentPort}, ${!w.rpcPortReachable})"` : '');
+        const canManage = w.isLocalSelf || canRemoteManage;
         const wBorder = activeLink ? '#f4f4f5' : '#52525b';
+        const toggleRpcAction = w.isLocalSelf
+          ? `document.getElementById('toggleWorkerBtn').click()`
+          : `remoteWorker('${esc(hostIp)}', ${w.agentPort}, ${!w.rpcPortReachable})`;
+        const makeCoordAction = w.isLocalSelf
+          ? `setDeviceRole('coordinator', '', false)`
+          : `switchCoordinatorTo('${esc(hostIp)}', '${esc(w.nodeName)}')`;
 
         workerParts.push(`
           <g${enterCls}>
-            <g ${clickAttr}>
-              <rect class="topo-box" x="${wX}" y="${wy}" width="${wW}" height="${wH}" rx="4" fill="#111114" stroke="${wBorder}" stroke-width="${activeLink ? '1.6' : '1.2'}" ${w.rpcPortReachable ? '' : 'stroke-dasharray="4,3"'}/>
-              <path class="topo-card-hdr" d="${svgTopRoundedPath(wX + 0.6, wy + 0.6, wW - 1.2, 25.4, 3.4)}" fill="${w.rpcPortReachable ? '#18181b' : '#141418'}"/>
-              <line x1="${wX + 0.6}" y1="${wy + 26}" x2="${wX + wW - 0.6}" y2="${wy + 26}" stroke="${activeLink ? '#f4f4f5' : '#3f3f46'}" stroke-width="1"/>
-              <circle cx="${wX + 13}" cy="${wy + 13}" r="3.8" fill="${w.rpcPortReachable ? '#22c55e' : '#71717a'}"/>
-              <text x="${wX + 23}" y="${wy + 17}" fill="#f4f4f5" font-size="13.5" font-weight="700">${svgEsc(truncTxt(w.nodeName, 19))}</text>
-              ${w.isLocalSelf ? `<rect x="${wX + wW - 128}" y="${wy + 4}" width="36" height="17" rx="3" fill="#f4f4f5"/><text x="${wX + wW - 110}" y="${wy + 16}" fill="#09090b" font-size="9" font-weight="700" text-anchor="middle" class="topo-mono">YOU</text>` : ''}
-              <rect x="${wX + wW - 86}" y="${wy + 4}" width="76" height="17" rx="3" fill="${w.rpcPortReachable ? '#f4f4f5' : '#09090b'}" stroke="${w.rpcPortReachable ? '#f4f4f5' : '#52525b'}" stroke-width="1"/>
-              <text x="${wX + wW - 48}" y="${wy + 16}" fill="${w.rpcPortReachable ? '#09090b' : '#a1a1aa'}" font-size="9.5" font-weight="700" text-anchor="middle" class="topo-mono">${w.rpcPortReachable ? 'RPC READY' : 'STOPPED'}</text>
-              <text x="${wX + 13}" y="${wy + 46}" fill="#a1a1aa" font-size="11" class="topo-mono">${svgEsc(ep)}  •  ${svgEsc(w.platformTag || 'worker')}</text>
-              ${isDirectEth ? `${svgEthBadge(wX + wW - (w.tailscaleIp ? 43 : 25), wy + 36)}` : ''}
-              ${w.tailscaleIp ? `${svgTsBadge(wX + wW - 25, wy + 36)}` : ''}
-              <text x="${wX + 13}" y="${wy + 67}" fill="#a1a1aa" font-size="10.5">TENSOR SLICE</text>
-              <text x="${wX + wW - 13}" y="${wy + 67}" fill="#f4f4f5" font-size="11" font-weight="700" text-anchor="end" class="topo-mono">${svgEsc(fmtGbFromMb(sliceMb))} (${slicePct.toFixed(1)}%)</text>
-              <rect x="${wX + 13}" y="${wy + 74}" width="${wW - 26}" height="7" rx="2" fill="#09090b" stroke="#3f3f46" stroke-width="1"/>
-              <rect x="${wX + 13}" y="${wy + 74}" width="${wBarW}" height="7" rx="2" fill="${activeLink ? '#f4f4f5' : '#71717a'}"/>
-              <text x="${wX + 13}" y="${wy + 102}" fill="#71717a" font-size="10">${w.isLocalSelf || canRemoteManage ? `Click card to ${w.rpcPortReachable ? 'stop' : 'start'} RPC` : `Latency: ${svgEsc(latTxt)}`}</text>
+            <rect class="topo-box" x="${wX}" y="${wy}" width="${wW}" height="${wH}" rx="4" fill="#111114" stroke="${wBorder}" stroke-width="${activeLink ? '1.6' : '1.2'}" ${w.rpcPortReachable ? '' : 'stroke-dasharray="4,3"'}/>
+            <path class="topo-card-hdr" d="${svgTopRoundedPath(wX + 0.6, wy + 0.6, wW - 1.2, 27.4, 3.4)}" fill="${w.rpcPortReachable ? '#18181b' : '#141418'}"/>
+            <line x1="${wX + 0.6}" y1="${wy + 28}" x2="${wX + wW - 0.6}" y2="${wy + 28}" stroke="${activeLink ? '#f4f4f5' : '#3f3f46'}" stroke-width="1"/>
+            <circle cx="${wX + 14}" cy="${wy + 14}" r="4" fill="${w.rpcPortReachable ? '#22c55e' : '#71717a'}"/>
+            <text x="${wX + 25}" y="${wy + 18}" fill="#f4f4f5" font-size="10.5" font-weight="700" class="topo-mono">RPC WORKER // NODE</text>
+            <text x="${wX + wW - 12}" y="${wy + 18}" fill="${w.rpcPortReachable ? '#f4f4f5' : '#a1a1aa'}" font-size="10.5" font-weight="700" text-anchor="end" class="topo-mono">${w.rpcPortReachable ? 'RPC READY :' + w.rpcPort : 'STOPPED :' + w.rpcPort}</text>
+            <text x="${wX + 14}" y="${wy + 56}" fill="#f4f4f5" font-size="18" font-weight="700">${svgEsc(truncTxt(w.nodeName, 21))}</text>
+            ${w.isLocalSelf ? `<rect x="${wX + wW - 54}" y="${wy + 40}" width="40" height="18" rx="3" fill="#f4f4f5"/><text x="${wX + wW - 34}" y="${wy + 53}" fill="#09090b" font-size="9.5" font-weight="700" text-anchor="middle" class="topo-mono">YOU</text>` : ''}
+            <text x="${wX + 14}" y="${wy + 77}" fill="#a1a1aa" font-size="11.5" class="topo-mono">${svgEsc(ep)}  •  ${svgEsc(truncTxt(w.platformTag || 'worker', 18))}</text>
+            ${isDirectEth ? `${svgEthBadge(wX + wW - (w.tailscaleIp ? 44 : 26), wy + 67)}` : ''}
+            ${w.tailscaleIp ? `${svgTsBadge(wX + wW - 26, wy + 67)}` : ''}
+            <text x="${wX + 14}" y="${wy + 101}" fill="#a1a1aa" font-size="11">TENSOR SLICE</text>
+            <text x="${wX + wW - 14}" y="${wy + 101}" fill="#f4f4f5" font-size="11.5" font-weight="700" text-anchor="end" class="topo-mono">${svgEsc(fmtGbFromMb(sliceMb))} (${slicePct.toFixed(1)}%)</text>
+            <rect x="${wX + 14}" y="${wy + 109}" width="${wW - 28}" height="8" rx="2" fill="#09090b" stroke="#3f3f46" stroke-width="1"/>
+            <rect x="${wX + 14}" y="${wy + 109}" width="${wBarW}" height="8" rx="2" fill="${activeLink ? '#f4f4f5' : '#71717a'}"/>
+            ${canManage ? `
+            <g style="cursor:pointer;" onclick="${toggleRpcAction}">
+              <rect x="${wX + 14}" y="${wy + 127}" width="104" height="21" rx="3" fill="${w.rpcPortReachable ? '#18181b' : '#f4f4f5'}" stroke="${w.rpcPortReachable ? '#52525b' : '#f4f4f5'}" stroke-width="1"/>
+              <text x="${wX + 66}" y="${wy + 141}" fill="${w.rpcPortReachable ? '#e4e4e7' : '#09090b'}" font-size="9.5" font-weight="700" text-anchor="middle" class="topo-mono">${w.rpcPortReachable ? 'STOP RPC' : 'START RPC'}</text>
             </g>
-            ${(w.isLocalSelf || canRemoteManage) ? `
-            <g style="cursor:pointer;" onclick="event.stopPropagation(); ${w.isLocalSelf ? `setDeviceRole('coordinator', '', false)` : `switchCoordinatorTo('${esc(hostIp)}', '${esc(w.nodeName)}')`};">
-              <rect x="${wX + wW - 126}" y="${wy + 90}" width="114" height="19" rx="3" fill="#09090b" stroke="#52525b" stroke-width="1"/>
-              <text x="${wX + wW - 69}" y="${wy + 103}" fill="#e4e4e7" font-size="9" font-weight="700" text-anchor="middle" class="topo-mono">MAKE COORDINATOR</text>
-            </g>` : ''}
+            <g style="cursor:pointer;" onclick="${makeCoordAction}">
+              <rect x="${wX + wW - 134}" y="${wy + 127}" width="120" height="21" rx="3" fill="#09090b" stroke="#52525b" stroke-width="1"/>
+              <text x="${wX + wW - 74}" y="${wy + 141}" fill="#e4e4e7" font-size="9.5" font-weight="700" text-anchor="middle" class="topo-mono">MAKE COORDINATOR</text>
+            </g>` : `
+            <text x="${wX + 14}" y="${wy + 141}" fill="#a1a1aa" font-size="11" class="topo-mono">External Raw RPC  •  Latency: ${svgEsc(latTxt)}</text>`}
           </g>
         `);
       });
