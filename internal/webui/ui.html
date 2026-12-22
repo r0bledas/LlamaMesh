@@ -1057,6 +1057,23 @@
     </aside>
 
     <main class="wrap">
+    <!-- Design-Perfect Auto-Update Banner (/raudesign v3) -->
+    <div id="updateBanner" class="panel hidden" style="border-color:#f4f4f5;background:#141418;margin-bottom:14px;">
+      <div class="panel-body" style="padding:11px 16px;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+          <svg viewBox="0 0 16 16" width="18" height="18" fill="none" style="color:#f4f4f5;flex-shrink:0;"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.4"/><path d="M8 11V5m0 0L5.5 7.5M8 5l2.5 2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div style="display:flex;flex-direction:column;gap:1px;min-width:0;">
+            <strong id="updateBannerTitle" style="font-size:13.5px;color:#f4f4f5;">LlamaMesh Update Available</strong>
+            <span id="updateBannerSub" style="font-size:11.5px;color:#a1a1aa;">1-click update downloads the latest release, replaces the running instance, and relaunches cleanly.</span>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+          <button class="btn btn-invert btn-sm" id="updateBannerApplyBtn" type="button" style="min-width:136px;height:30px;">UPDATE NOW</button>
+          <button class="icon-close-btn" id="updateBannerCloseBtn" type="button" title="Dismiss" aria-label="Dismiss"><svg viewBox="0 0 16 16" width="13" height="13" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
+        </div>
+      </div>
+    </div>
+
     <!-- Banner when llama.cpp binaries are missing -->
     <div id="missingBinBanner" class="panel hidden" style="border-color:#fff;">
       <div class="panel-head">
@@ -4418,36 +4435,61 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       flashCopyButton(e.currentTarget, url, 'COPIED');
     });
 
+    let updateBannerDismissedVer = '';
     async function checkAppUpdate(force) {
       try {
         const st = await api('/api/update/check' + (force ? '?force=1' : ''));
         const btn = document.getElementById('topUpdateBtn');
-        if (!btn) return;
+        const banner = document.getElementById('updateBanner');
+        const bTitle = document.getElementById('updateBannerTitle');
+        const bSub = document.getElementById('updateBannerSub');
+        const bApply = document.getElementById('updateBannerApplyBtn');
         if (st && st.updateAvailable && st.assetUrl) {
-          btn.textContent = `UPDATE v${st.latestVersion}`;
-          btn.classList.remove('hidden');
-          btn.dataset.ver = st.latestVersion;
+          if (btn) {
+            btn.textContent = `UPDATE v${st.latestVersion}`;
+            btn.classList.remove('hidden');
+            btn.dataset.ver = st.latestVersion;
+          }
+          if (banner && (force || updateBannerDismissedVer !== st.latestVersion)) {
+            if (bTitle) bTitle.textContent = `LlamaMesh v${st.latestVersion} Available`;
+            if (bSub) bSub.textContent = `Running v${st.currentVersion || (state && state.version) || '?'} — click to download, replace this instance, and relaunch automatically.`;
+            if (bApply) {
+              bApply.textContent = `UPDATE TO v${st.latestVersion}`;
+              bApply.dataset.ver = st.latestVersion;
+            }
+            banner.classList.remove('hidden');
+          }
         } else {
-          btn.classList.add('hidden');
+          if (btn) btn.classList.add('hidden');
+          if (banner) banner.classList.add('hidden');
         }
       } catch {}
     }
 
-    document.getElementById('topUpdateBtn').addEventListener('click', async () => {
-      const btn = document.getElementById('topUpdateBtn');
-      const ver = (btn && btn.dataset.ver) || 'latest';
-      btn.disabled = true;
-      btn.textContent = 'UPDATING...';
+    async function triggerAppSelfUpdate(btn) {
+      const topBtn = document.getElementById('topUpdateBtn');
+      const ver = (btn && btn.dataset.ver) || (topBtn && topBtn.dataset.ver) || 'latest';
+      setButtonBusy(btn, 'UPDATING', 'RELAUNCHING');
+      if (topBtn && topBtn !== btn) setButtonBusy(topBtn, 'UPDATING', 'RELAUNCHING');
       toast(`DOWNLOADING LLAMAMESH v${ver} FROM GITHUB...`);
       try {
         const res = await api('/api/update/apply', 'POST', {});
-        toast(res.message || 'UPDATED -- RELAUNCHING...');
+        toast(res.message || 'UPDATED -- RELAUNCHING...', 7000);
         setTimeout(() => location.reload(), 4500);
       } catch (e) {
-        toast('UPDATE ERROR: ' + e.message);
-        btn.disabled = false;
-        btn.textContent = `UPDATE v${ver}`;
+        toast('UPDATE ERROR: ' + e.message, 6500);
+        restoreButton(btn);
+        if (topBtn && topBtn !== btn) restoreButton(topBtn);
       }
+    }
+
+    document.getElementById('topUpdateBtn').addEventListener('click', (e) => triggerAppSelfUpdate(e.currentTarget));
+    document.getElementById('updateBannerApplyBtn').addEventListener('click', (e) => triggerAppSelfUpdate(e.currentTarget));
+    document.getElementById('updateBannerCloseBtn').addEventListener('click', () => {
+      const bApply = document.getElementById('updateBannerApplyBtn');
+      updateBannerDismissedVer = (bApply && bApply.dataset.ver) || '1';
+      const banner = document.getElementById('updateBanner');
+      if (banner) banner.classList.add('hidden');
     });
 
     // Interactive dark CSS hover popover + global click-to-copy for IPs, URLs & commands (silent, no toast spam)
@@ -4775,6 +4817,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       }
     });
     checkAppUpdate(false);
+    setInterval(() => checkAppUpdate(false), 30 * 60 * 1000);
     setInterval(pollStatus, 2500);
     setInterval(() => {
       if (!document.getElementById('tab-logs').classList.contains('hidden')) refreshLogs();

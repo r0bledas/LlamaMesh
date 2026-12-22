@@ -360,18 +360,44 @@ func main() {
 
 func runGui(mgr *runtime.Manager, bindAll bool, openBrowser bool) {
 	s := mgr.GetSettings()
-	// Single-instance guard: if LlamaMesh Studio is already running on this machine,
-	// open the existing Studio URL instead of spawning a duplicate conflicting daemon!
+	// Single-instance guard with automatic newer-version handoff:
+	// - If an older version is running, cleanly shut it down via /api/shutdown and take over.
+	// - If the same (or newer) version is already running, open its Studio URL and exit cleanly.
 	existingURL := fmt.Sprintf("http://127.0.0.1:%d", s.WebGuiPort)
-	hc := &http.Client{Timeout: 450 * time.Millisecond}
+	hc := &http.Client{Timeout: 600 * time.Millisecond}
 	if resp, err := hc.Get(existingURL + "/api/status"); err == nil {
+		var existing struct {
+			Version string `json:"version"`
+		}
+		_ = json.NewDecoder(resp.Body).Decode(&existing)
 		_ = resp.Body.Close()
 		if resp.StatusCode == 200 {
-			fmt.Printf("LlamaMesh Studio is already running at %s (prevented duplicate instance).\n", existingURL)
-			if openBrowser {
-				sysinfo.OpenBrowser(existingURL)
+			if existing.Version != "" && binaries.IsNewerVersion(existing.Version, models.Version) {
+				fmt.Printf("Replacing older LlamaMesh v%s with v%s...\n", existing.Version, models.Version)
+				req, _ := http.NewRequest("POST", existingURL+"/api/shutdown", bytes.NewReader([]byte("{}")))
+				if req != nil {
+					req.Header.Set("Content-Type", "application/json")
+					if sr, err := hc.Do(req); err == nil {
+						_ = sr.Body.Close()
+					}
+				}
+				// Wait up to 3s for old instance to release WebGuiPort
+				deadline := time.Now().Add(3 * time.Second)
+				for time.Now().Before(deadline) {
+					time.Sleep(150 * time.Millisecond)
+					if probe, err := hc.Get(existingURL + "/api/status"); err != nil {
+						break
+					} else {
+						_ = probe.Body.Close()
+					}
+				}
+			} else {
+				fmt.Printf("LlamaMesh Studio v%s is already running at %s (prevented duplicate instance).\n", existing.Version, existingURL)
+				if openBrowser {
+					sysinfo.OpenBrowser(existingURL)
+				}
+				return
 			}
-			return
 		}
 	}
 
