@@ -505,7 +505,7 @@
     .icon-close-btn:hover { background: #f4f4f5; color: #09090b; border-color: #f4f4f5; }
     .icon-close-btn svg { width: 13px; height: 13px; display: block; }
     .panel-clear-btn {
-      width: 56px; min-width: 56px; height: 26px; padding: 0;
+      width: 84px; min-width: 84px; height: 26px; padding: 0;
     }
     .ts-icon {
       width: 13px; height: 13px; display: inline-block; vertical-align: -2px; flex-shrink: 0;
@@ -1133,7 +1133,7 @@
                 <span style="font-size:12.5px;font-weight:600;color:var(--fg);">Local Max RAM Share</span>
                 <div style="display:flex;align-items:center;gap:8px;">
                   <strong id="workerRamSliderLbl" style="font-family:var(--mono);font-size:13px;color:var(--fg);">-- GB</strong>
-                  <button class="btn btn-sm" id="workerRamSaveBtn" type="button">APPLY CAP</button>
+                  <button class="btn btn-sm" id="workerRamSaveBtn" type="button" style="min-width:96px;">APPLY CAP</button>
                 </div>
               </div>
               <div class="lm-slider-wrap">
@@ -1223,14 +1223,14 @@
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
                   <span style="font-size:12px;font-weight:600;color:var(--off);">Layer / Tensor Split</span>
                   <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                    <button class="btn btn-sm" id="tsAutoBtn" type="button">AUTO (RAM)</button>
-                    <button class="btn btn-sm" id="tsEvenBtn" type="button">50 / 50 EVEN</button>
+                    <button class="btn btn-sm" id="tsAutoBtn" type="button" style="min-width:96px;">AUTO (RAM)</button>
+                    <button class="btn btn-sm" id="tsEvenBtn" type="button" style="min-width:102px;">50 / 50 EVEN</button>
                   </div>
                 </div>
                 <div id="tsSlidersBox" style="display:flex;flex-direction:column;gap:5px;"></div>
                 <div style="display:flex;gap:6px;align-items:center;">
                   <input id="tsCustomInput" class="input" style="flex:1;height:26px;font-size:11px;" placeholder="Custom split weights (e.g. 50,50 or blank for auto)" />
-                  <button class="btn btn-sm" id="tsApplyBtn" type="button">APPLY</button>
+                  <button class="btn btn-sm" id="tsApplyBtn" type="button" style="min-width:88px;">APPLY</button>
                 </div>
               </div>
 
@@ -1270,7 +1270,7 @@
                   <label style="font-size:11px;color:var(--muted);display:flex;align-items:center;gap:4px;">
                     <input type="checkbox" id="manualRawChk"> Raw RPC
                   </label>
-                  <button class="btn btn-sm" id="addManualWorkerBtn" type="button">+ PIN</button>
+                  <button class="btn btn-sm" id="addManualWorkerBtn" type="button" style="min-width:86px;">+ PIN</button>
                 </div>
                 <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:8px;" id="directCablePanel">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -1280,7 +1280,7 @@
                       <span class="badge" id="directCableBadge" style="min-width:64px;height:20px;">STANDBY</span>
                     </div>
                     <div style="display:flex;gap:6px;">
-                      <button class="btn btn-sm" id="directCableCheckBtn" type="button">CHECK CABLE</button>
+                      <button class="btn btn-sm" id="directCableCheckBtn" type="button" style="min-width:106px;">CHECK CABLE</button>
                       <button class="btn btn-sm" id="directCableToggleBtn" type="button">GUIDE</button>
                     </div>
                   </div>
@@ -1323,7 +1323,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
             <span>RESOLVED LLAMA-SERVER COMMAND</span>
             <div style="display:flex;gap:6px;">
               <button class="btn btn-sm" id="toggleCmdBtn" type="button">SHOW CMD</button>
-              <button class="btn btn-sm" id="copyCmdBtn" type="button"><svg viewBox="0 0 16 16" width="12" height="12" fill="none"><rect x="5" y="5" width="8.5" height="8.5" rx="1" stroke="currentColor" stroke-width="1.4"/><path d="M3 11V3h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span>COPY CMD</span></button>
+              <button class="btn btn-sm" id="copyCmdBtn" type="button" style="min-width:98px;"><svg viewBox="0 0 16 16" width="12" height="12" fill="none"><rect x="5" y="5" width="8.5" height="8.5" rx="1" stroke="currentColor" stroke-width="1.4"/><path d="M3 11V3h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span>COPY CMD</span></button>
             </div>
           </div>
           <div class="panel-body hidden" id="resolvedCmdBody">
@@ -1429,7 +1429,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
               <svg viewBox="0 0 16 16" width="12" height="12" fill="none"><path d="M9.5 2.5h4v4M13.5 2.5L7.5 8.5M12 9v4H3V4h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
               <span>LLAMA.CPP WEBUI</span>
             </button>
-            <button class="btn btn-sm" id="clearChatBtn" type="button" title="Start a new chat conversation">
+            <button class="btn btn-sm" id="clearChatBtn" type="button" style="min-width:34px;width:34px;padding:0;" title="Start a new chat conversation">
               <svg viewBox="0 0 16 16" width="13" height="13" fill="none"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
             </button>
           </div>
@@ -1481,8 +1481,8 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
         <div class="panel-head">
           <span>UNRESTRICTED CLUSTER &amp; LLAMA.CPP ENGINE CONTROLS (FULL OVERRIDE ACCESS)</span>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button class="btn btn-sm" id="sbCheckUpdateBtn" type="button">CHECK UPDATES</button>
-            <button class="btn btn-invert btn-sm" id="saveSettingsBtn" type="button">SAVE SETTINGS</button>
+            <button class="btn btn-sm" id="sbCheckUpdateBtn" type="button" style="min-width:120px;">CHECK UPDATES</button>
+            <button class="btn btn-invert btn-sm" id="saveSettingsBtn" type="button" style="min-width:118px;">SAVE SETTINGS</button>
           </div>
         </div>
         <div class="panel-body">
@@ -1583,8 +1583,8 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
           <div class="panel-head">
             <span>COORDINATOR LOGS (LLAMA-SERVER)</span>
             <div style="display:flex;gap:6px;">
-              <button class="btn btn-sm" id="copyCoordLogsBtn" type="button"><svg viewBox="0 0 16 16" width="12" height="12" fill="none"><rect x="5" y="5" width="8.5" height="8.5" rx="1" stroke="currentColor" stroke-width="1.4"/><path d="M3 11V3h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span>COPY</span></button>
-              <button class="btn btn-sm" id="clearCoordLogsBtn" type="button">CLEAR</button>
+              <button class="btn btn-sm" id="copyCoordLogsBtn" type="button" style="min-width:84px;"><svg viewBox="0 0 16 16" width="12" height="12" fill="none"><rect x="5" y="5" width="8.5" height="8.5" rx="1" stroke="currentColor" stroke-width="1.4"/><path d="M3 11V3h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span>COPY</span></button>
+              <button class="btn btn-sm" id="clearCoordLogsBtn" type="button" style="min-width:86px;">CLEAR</button>
             </div>
           </div>
           <div class="panel-body"><div class="log-box" id="coordLogBox"></div></div>
@@ -1593,8 +1593,8 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
           <div class="panel-head">
             <span>WORKER LOGS (RPC-SERVER)</span>
             <div style="display:flex;gap:6px;">
-              <button class="btn btn-sm" id="copyWorkerLogsBtn" type="button"><svg viewBox="0 0 16 16" width="12" height="12" fill="none"><rect x="5" y="5" width="8.5" height="8.5" rx="1" stroke="currentColor" stroke-width="1.4"/><path d="M3 11V3h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span>COPY</span></button>
-              <button class="btn btn-sm" id="clearWorkerLogsBtn" type="button">CLEAR</button>
+              <button class="btn btn-sm" id="copyWorkerLogsBtn" type="button" style="min-width:84px;"><svg viewBox="0 0 16 16" width="12" height="12" fill="none"><rect x="5" y="5" width="8.5" height="8.5" rx="1" stroke="currentColor" stroke-width="1.4"/><path d="M3 11V3h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span>COPY</span></button>
+              <button class="btn btn-sm" id="clearWorkerLogsBtn" type="button" style="min-width:86px;">CLEAR</button>
             </div>
           </div>
           <div class="panel-body"><div class="log-box" id="workerLogBox"></div></div>
@@ -2750,7 +2750,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
                 ${d.lastModified ? `<span>UPDATED ${formatAge(d.lastModified).toUpperCase()}</span>` : ''}
               </div>
             </div>
-            <button class="btn btn-sm" onclick="flashCopyButton(this, '${esc(d.id)}', 'COPIED')" type="button">${COPY_ICON_SVG}<span>COPY ID</span></button>
+            <button class="btn btn-sm" style="min-width:88px;" onclick="flashCopyButton(this, '${esc(d.id)}', 'COPIED')" type="button">${COPY_ICON_SVG}<span>COPY ID</span></button>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
             <span class="badge badge-on">GGUF</span>
@@ -3492,7 +3492,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       const box = document.getElementById('chatMessages');
       const div = document.createElement('div');
       div.className = 'msg ' + (isUser ? 'msg-user' : '');
-      div.innerHTML = `<div class="msg-role" style="display:flex;justify-content:space-between;align-items:center;"><span class="msg-role-txt">${esc(role)}</span><button class="btn btn-sm" type="button" style="min-width:62px;height:20px;font-size:9px;" onclick="flashCopyButton(this, this.closest('.msg').querySelector('.msg-body').textContent, 'COPIED')">${COPY_ICON_SVG}<span>COPY</span></button></div><div class="msg-body" style="white-space:pre-wrap;">${esc(text)}</div>`;
+      div.innerHTML = `<div class="msg-role" style="display:flex;justify-content:space-between;align-items:center;"><span class="msg-role-txt">${esc(role)}</span><button class="btn btn-sm" type="button" style="min-width:74px;height:20px;font-size:9px;" onclick="flashCopyButton(this, this.closest('.msg').querySelector('.msg-body').textContent, 'COPIED')">${COPY_ICON_SVG}<span>COPY</span></button></div><div class="msg-body" style="white-space:pre-wrap;">${esc(text)}</div>`;
       box.appendChild(div);
       box.scrollTop = box.scrollHeight;
       return div;
