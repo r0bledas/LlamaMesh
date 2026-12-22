@@ -38,6 +38,7 @@ type ClusterSettings struct {
 	WorkerEnableDiskCache     bool               `json:"workerEnableDiskCache"`
 	PreventSleep              bool               `json:"preventSleep"`
 	IncludeCoordinatorCompute bool               `json:"includeCoordinatorCompute"`
+	AllowTailscale            bool               `json:"allowTailscale"`
 	SelectedModelPath         string             `json:"selectedModelPath"`
 	Inference                 InferenceSettings  `json:"inference"`
 	SavedWorkers              []SavedWorkerEntry `json:"savedWorkers"`
@@ -74,6 +75,13 @@ type SavedWorkerEntry struct {
 	ManualMemoryMb int64  `json:"manualMemoryMb"`
 }
 
+type TransportLink struct {
+	Type      string  `json:"type"` // "direct-ethernet", "lan", "tailscale"
+	IP        string  `json:"ip"`
+	LatencyMs float64 `json:"latencyMs"`
+	Reachable bool    `json:"reachable"`
+}
+
 type NodeTelemetry struct {
 	Protocol         string   `json:"protocol"`
 	NodeID           string   `json:"nodeId"`
@@ -84,6 +92,7 @@ type NodeTelemetry struct {
 	DirectEthernetIP   string                `json:"directEthernetIp,omitempty"`
 	TailscaleIP        string                `json:"tailscaleIp"`
 	LinkType           string                `json:"linkType,omitempty"` // "direct-ethernet", "lan", "tailscale"
+	AvailableLinks     []TransportLink       `json:"availableLinks,omitempty"`
 	AllIPs             []string              `json:"allIps"`
 	CpuCores         int      `json:"cpuCores"`
 	TotalRamMb       int64    `json:"totalRamMb"`

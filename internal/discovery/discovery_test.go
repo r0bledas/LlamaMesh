@@ -37,9 +37,14 @@ func TestDirectEthernetLinkPriority(t *testing.T) {
 		LatencyMs:        12.5,
 		LastSeenUnix:     now,
 	})
-	got := svc.ListNodes(nil)
+	got := svc.ListNodes(&models.ClusterSettings{AllowTailscale: true})
 	if len(got) != 1 || got[0].LinkType != "tailscale" || got[0].PrimaryIP != "100.88.12.4" {
-		t.Fatalf("expected tailscale link initially, got %+v", got)
+		t.Fatalf("expected tailscale link initially when AllowTailscale=true, got %+v", got)
+	}
+	// When AllowTailscale=false (default), tailscale-only peer must be hidden!
+	gotOff := svc.ListNodes(&models.ClusterSettings{AllowTailscale: false})
+	if len(gotOff) != 0 {
+		t.Fatalf("expected 0 peers when AllowTailscale=false for tailscale-only peer, got %+v", gotOff)
 	}
 
 	// 2. Peer seen over router LAN (rank 2) -> upgrades from Tailscale and remembers TailscaleIP

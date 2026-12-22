@@ -1540,6 +1540,9 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
             <label style="font-size:11px;display:flex;align-items:center;gap:6px;">
               <input type="checkbox" id="setNoMmap"> DISABLE MMAP (--no-mmap)
             </label>
+            <label style="font-size:11px;display:flex;align-items:center;gap:6px;" title="Off by default: Tailscale adds WAN latency and is slower than Home LAN or Direct Ethernet Cable">
+              <input type="checkbox" id="setAllowTailscale"> ALLOW TAILSCALE PEERS (REMOTE / SLOWER — OFF BY DEFAULT)
+            </label>
           </div>
           <div class="grid-2" style="padding-top:6px;">
             <div class="field">
@@ -1971,12 +1974,23 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       const activePort = state.activeCoordinatorPort || (state.settings && state.settings.coordinatorPort) || 8080;
       const localRole = ((state.settings && state.settings.nodeRole) || 'coordinator').toLowerCase() === 'worker' ? 'worker' : 'coordinator';
 
+      const allowTs = !!(state.settings && state.settings.allowTailscale);
       const shortVer = (bins.versionTag || '').split(' ')[0] || 'no-engine';
       const topLbl = document.getElementById('topNodeLabel');
       const ethTopHtml = loc.directEthernetIp ? ` • <span class="ts-pill" title="Direct Ethernet Cable IP: ${esc(loc.directEthernetIp)}">${ETHERNET_ICON_SVG}<span>${esc(loc.directEthernetIp)}</span></span>` : '';
-      const tsTopHtml = loc.tailscaleIp ? ` • <span class="ts-pill" title="Tailscale IP: ${esc(loc.tailscaleIp)}">${TAILSCALE_ICON_SVG}<span>${esc(loc.tailscaleIp)}</span></span>` : '';
+      const tsTopHtml = (allowTs && loc.tailscaleIp) ? ` • <span class="ts-pill" title="Tailscale IP: ${esc(loc.tailscaleIp)}">${TAILSCALE_ICON_SVG}<span>${esc(loc.tailscaleIp)}</span></span>` : '';
       topLbl.innerHTML = `// ${esc(loc.nodeName)} • ${esc(loc.primaryIp)}${ethTopHtml}${tsTopHtml} • ${esc(shortVer)}`;
-      topLbl.title = `Node: ${loc.nodeName} | Role: ${localRole.toUpperCase()} | IP: ${loc.primaryIp}${loc.directEthernetIp ? ' | Direct Eth: ' + loc.directEthernetIp : ''}${loc.tailscaleIp ? ' | Tailscale: ' + loc.tailscaleIp : ''} | Platform: ${loc.platformTag} | Engine: ${bins.versionTag}`;
+      topLbl.title = `Node: ${loc.nodeName} | Role: ${localRole.toUpperCase()} | IP: ${loc.primaryIp}${loc.directEthernetIp ? ' | Direct Eth: ' + loc.directEthernetIp : ''}${(allowTs && loc.tailscaleIp) ? ' | Tailscale: ' + loc.tailscaleIp : ''} | Platform: ${loc.platformTag} | Engine: ${bins.versionTag}`;
+
+      const scanBtnEl = document.getElementById('scanNowBtn');
+      if (scanBtnEl && !scanBtnEl.disabled && scanBtnEl.dataset.tsMode !== String(allowTs)) {
+        scanBtnEl.dataset.tsMode = String(allowTs);
+        scanBtnEl.dataset.origHtml = '';
+        scanBtnEl.style.minWidth = allowTs ? '164px' : '116px';
+        scanBtnEl.innerHTML = allowTs
+          ? `<svg viewBox="0 0 16 16" width="12" height="12" fill="none"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7M13.5 2.5v2.8h-2.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>${ETHERNET_ICON_SVG}<span>LAN</span><span style="opacity:0.45;">+</span>${TAILSCALE_ICON_SVG}<span>TAILSCALE</span>`
+          : `<svg viewBox="0 0 16 16" width="12" height="12" fill="none"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7M13.5 2.5v2.8h-2.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>${ETHERNET_ICON_SVG}<span>SCAN LAN</span>`;
+      }
 
       const dcBadge = document.getElementById('directCableBadge');
       const dcTxt = document.getElementById('directCableStatusTxt');
@@ -2300,18 +2314,18 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       document.getElementById('workersHeadTitle').textContent = `Mesh Workers (${workers.length})`;
       const wg = document.getElementById('workersGrid');
       if (workers.length === 0) {
-        wg.innerHTML = `<div style="color:var(--muted);font-size:12.5px;">No remote workers detected yet. Open LlamaMesh on another PC on your Wi-Fi, Ethernet, or Tailscale, select Worker, and click Start RPC Worker.</div>`;
+        wg.innerHTML = `<div style="color:var(--muted);font-size:12.5px;">No remote workers detected yet. Open LlamaMesh on another PC on your Home LAN or Direct Ethernet cable, select Worker, and click Start RPC Worker.${allowTs ? ' (Tailscale peers enabled.)' : ''}</div>`;
       } else {
         wg.innerHTML = workers.map(w => {
           const isSaved = savedList.some(sw => sw.host === w.primaryIp || sw.id === w.nodeId);
           return `
           <div class="node-card">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-              <strong style="display:inline-flex;align-items:center;gap:6px;font-size:13.5px;">${esc(w.nodeName)}${w.linkType === 'direct-ethernet' ? `<span class="ts-pill" title="Direct Ethernet Cable (${esc(w.primaryIp)})">${ETHERNET_ICON_SVG}<span>ETH</span></span>` : ''}${w.tailscaleIp ? `<span class="ts-pill" title="Tailscale: ${esc(w.tailscaleIp)}">${TAILSCALE_ICON_SVG}<span>TS</span></span>` : ''}</strong>
+              <strong style="display:inline-flex;align-items:center;gap:6px;font-size:13.5px;">${esc(w.nodeName)}${w.linkType === 'direct-ethernet' ? `<span class="ts-pill" title="Direct Ethernet Cable (${esc(w.primaryIp)})">${ETHERNET_ICON_SVG}<span>ETH</span></span>` : ''}${(allowTs && w.tailscaleIp) ? `<span class="ts-pill" title="Tailscale: ${esc(w.tailscaleIp)}">${TAILSCALE_ICON_SVG}<span>TS</span></span>` : ''}</strong>
               <span class="badge ${w.rpcPortReachable ? 'badge-on' : ''}">${w.rpcPortReachable ? 'RPC READY' : 'IDLE AGENT'}</span>
             </div>
             <div class="kv-row"><span>Endpoint</span><strong class="copyable">${esc(w.primaryIp)}:${w.rpcPort}</strong></div>
-            ${w.tailscaleIp && w.tailscaleIp !== w.primaryIp ? `<div class="kv-row"><span>Tailscale</span><strong class="copyable" style="display:inline-flex;align-items:center;gap:5px;">${TAILSCALE_ICON_SVG}<span>${esc(w.tailscaleIp)}</span></strong></div>` : ''}
+            ${(allowTs && w.tailscaleIp && w.tailscaleIp !== w.primaryIp) ? `<div class="kv-row"><span>Tailscale</span><strong class="copyable" style="display:inline-flex;align-items:center;gap:5px;">${TAILSCALE_ICON_SVG}<span>${esc(w.tailscaleIp)}</span></strong></div>` : ''}
             <div class="kv-row"><span>Shared RAM</span><strong>${fmtGbFromMb(w.safeRpcMemoryMb)} (${w.safeRpcMemoryMb} MB)</strong></div>
             <div class="kv-row"><span>Platform / Ping</span><strong>${esc(w.platformTag)} • ${w.latencyMs >= 0 ? Number(w.latencyMs).toFixed(1) + ' ms' : '--'}</strong></div>
             <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap;">
@@ -2567,6 +2581,8 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       document.getElementById('setTopP').value = s.inference.topP || 0.90;
       document.getElementById('setMlock').checked = !!s.inference.mlock;
       document.getElementById('setNoMmap').checked = !!s.inference.noMmap;
+      const tsChk = document.getElementById('setAllowTailscale');
+      if (tsChk) tsChk.checked = !!s.allowTailscale;
     }
 
     window.remoteWorker = async (host, agentPort, start, btnEl) => {
@@ -3268,6 +3284,8 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       s.inference.topP = parseFloat(document.getElementById('setTopP').value || '0.90');
       s.inference.mlock = document.getElementById('setMlock').checked;
       s.inference.noMmap = document.getElementById('setNoMmap').checked;
+      const tsChk = document.getElementById('setAllowTailscale');
+      if (tsChk) s.allowTailscale = tsChk.checked;
       await api('/api/settings', 'POST', s);
       flashButtonDone(btn, 'SAVED', 1600);
       pollStatus();
@@ -3697,8 +3715,9 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       burstLayer.dataset.cx = String(primX + cW / 2);
       burstLayer.dataset.cy = String(midY);
 
+      const allowTsTopo = !!(state.settings && state.settings.allowTailscale);
       const sig = JSON.stringify({
-        alone, localRole, clusterServing, useMesh, activePort,
+        alone, localRole, clusterServing, useMesh, activePort, allowTsTopo,
         cc: clusterCoord ? [clusterCoord.nodeId, clusterCoord.nodeName, clusterCoord.primaryIp, clusterCoord.directEthernetIp, clusterCoord.coordinatorRunning, clusterCoord.coordinatorPort, clusterCoord.activeModelName] : null,
         loc: [loc.nodeName, loc.primaryIp, loc.directEthernetIp, loc.tailscaleIp, loc.safeRpcMemoryMb, loc.gpuSummary, state.workerRunning, loc.rpcPortReachable],
         allocs: effectiveAllocs.map(a => [a.endpoint, a.contributedMb, a.splitPercent]),
@@ -3713,7 +3732,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
         const wLive = !!(state.workerRunning && loc.rpcPortReachable);
         const bdr = wLive ? '#f4f4f5' : '#52525b';
         const sw = wLive ? 1.6 : 1.2;
-        const ethNote = loc.directEthernetIp ? `Direct Eth ${loc.directEthernetIp} + LAN` : 'LAN & Tailscale';
+        const ethNote = loc.directEthernetIp ? `Direct Eth ${loc.directEthernetIp} + LAN` : (allowTsTopo ? 'LAN & Tailscale' : 'LAN & Direct Ethernet');
         primGroup.innerHTML = `
           <rect x="0" y="0" width="${cW}" height="${cH}" rx="4" fill="#111114" stroke="${bdr}" stroke-width="${sw}"/>
           <path class="topo-card-hdr" d="${svgTopRoundedPath(0.6, 0.6, cW - 1.2, 27.4, 3.4)}" fill="${wLive ? '#18181b' : '#141418'}"/>
@@ -3725,8 +3744,8 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
           <rect x="${cW - 54}" y="40" width="40" height="18" rx="3" fill="#f4f4f5"/>
           <text x="${cW - 34}" y="53" fill="#09090b" font-size="9.5" font-weight="700" text-anchor="middle" class="topo-mono">YOU</text>
           <text x="14" y="77" fill="#a1a1aa" font-size="11.5" class="topo-mono">${svgEsc(loc.primaryIp || '127.0.0.1')}:${loc.rpcPort}  •  ${svgEsc(truncTxt(loc.gpuSummary || 'CPU', 24))}</text>
-          ${loc.directEthernetIp ? `${svgEthBadge(cW - (loc.tailscaleIp ? 44 : 26), 67)}` : ''}
-          ${loc.tailscaleIp ? `${svgTsBadge(cW - 26, 67)}` : ''}
+          ${loc.directEthernetIp ? `${svgEthBadge(cW - ((allowTsTopo && loc.tailscaleIp) ? 44 : 26), 67)}` : ''}
+          ${(allowTsTopo && loc.tailscaleIp) ? `${svgTsBadge(cW - 26, 67)}` : ''}
           <text x="14" y="102" fill="#a1a1aa" font-size="11">DONATED RAM BUDGET</text>
           <text x="${cW - 14}" y="102" fill="#f4f4f5" font-size="11.5" font-weight="700" text-anchor="end" class="topo-mono">${svgEsc(fmtGbFromMb(loc.safeRpcMemoryMb))}</text>
           <rect x="14" y="110" width="${cW - 28}" height="8" rx="2" fill="#09090b" stroke="#3f3f46" stroke-width="1"/>
@@ -3758,8 +3777,8 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
           ? (state.selectedModel ? (state.selectedModel.fileName || '').replace(/\.gguf$/i, '') : 'No model selected')
           : ((clusterCoord.activeModelName || 'Standby').replace(/\.gguf$/i, ''));
         const aloneNetTxt = cNode.directEthernetIp
-          ? `Listening on Direct Eth (${cNode.directEthernetIp}), LAN & Tailscale...`
-          : 'Listening on LAN, Direct Ethernet & Tailscale...';
+          ? `Listening on Direct Eth (${cNode.directEthernetIp}) & LAN${allowTsTopo ? ' + Tailscale' : ''}...`
+          : (allowTsTopo ? 'Listening on LAN, Direct Ethernet & Tailscale...' : 'Listening on LAN & Direct Ethernet...');
 
         primGroup.innerHTML = `
           <rect x="0" y="0" width="${cW}" height="${cH}" rx="4" fill="#111114" stroke="${bdr}" stroke-width="${sw}"/>
@@ -3771,8 +3790,8 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
           <text x="14" y="56" fill="#f4f4f5" font-size="18" font-weight="700">${svgEsc(truncTxt(cNode.nodeName || 'COORDINATOR', 21))}</text>
           ${coordIsLocal ? `<rect x="${cW - 54}" y="40" width="40" height="18" rx="3" fill="#f4f4f5"/><text x="${cW - 34}" y="53" fill="#09090b" font-size="9.5" font-weight="700" text-anchor="middle" class="topo-mono">YOU</text>` : ''}
           <text x="14" y="77" fill="#a1a1aa" font-size="11.5" class="topo-mono">${svgEsc(cNode.primaryIp || '127.0.0.1')}  •  ${svgEsc(truncTxt(cNode.gpuSummary || 'CPU', 25))}</text>
-          ${cNode.directEthernetIp ? `${svgEthBadge(cW - (cNode.tailscaleIp ? 44 : 26), 67)}` : ''}
-          ${cNode.tailscaleIp ? `${svgTsBadge(cW - 26, 67)}` : ''}
+          ${cNode.directEthernetIp ? `${svgEthBadge(cW - ((allowTsTopo && cNode.tailscaleIp) ? 44 : 26), 67)}` : ''}
+          ${(allowTsTopo && cNode.tailscaleIp) ? `${svgTsBadge(cW - 26, 67)}` : ''}
           <text x="14" y="101" fill="#a1a1aa" font-size="11">COMPUTE SLICE</text>
           <text x="${cW - 14}" y="101" fill="#f4f4f5" font-size="11.5" font-weight="700" text-anchor="end" class="topo-mono">${svgEsc(fmtGbFromMb(coordAlloc.contributedMb))} (${cPct.toFixed(1)}%)</text>
           <rect x="14" y="109" width="${cW - 28}" height="8" rx="2" fill="#09090b" stroke="#3f3f46" stroke-width="1"/>
@@ -3845,8 +3864,8 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
             <text x="${wX + 14}" y="${wy + 56}" fill="#f4f4f5" font-size="18" font-weight="700">${svgEsc(truncTxt(w.nodeName, 21))}</text>
             ${w.isLocalSelf ? `<rect x="${wX + wW - 54}" y="${wy + 40}" width="40" height="18" rx="3" fill="#f4f4f5"/><text x="${wX + wW - 34}" y="${wy + 53}" fill="#09090b" font-size="9.5" font-weight="700" text-anchor="middle" class="topo-mono">YOU</text>` : ''}
             <text x="${wX + 14}" y="${wy + 77}" fill="#a1a1aa" font-size="11.5" class="topo-mono">${svgEsc(ep)}  •  ${svgEsc(truncTxt(w.platformTag || 'worker', 18))}</text>
-            ${isDirectEth ? `${svgEthBadge(wX + wW - (w.tailscaleIp ? 44 : 26), wy + 67)}` : ''}
-            ${w.tailscaleIp ? `${svgTsBadge(wX + wW - 26, wy + 67)}` : ''}
+            ${isDirectEth ? `${svgEthBadge(wX + wW - ((allowTsTopo && w.tailscaleIp) ? 44 : 26), wy + 67)}` : ''}
+            ${(allowTsTopo && w.tailscaleIp) ? `${svgTsBadge(wX + wW - 26, wy + 67)}` : ''}
             <text x="${wX + 14}" y="${wy + 101}" fill="#a1a1aa" font-size="11">TENSOR SLICE</text>
             <text x="${wX + wW - 14}" y="${wy + 101}" fill="#f4f4f5" font-size="11.5" font-weight="700" text-anchor="end" class="topo-mono">${svgEsc(fmtGbFromMb(sliceMb))} (${slicePct.toFixed(1)}%)</text>
             <rect x="${wX + 14}" y="${wy + 109}" width="${wW - 28}" height="8" rx="2" fill="#09090b" stroke="#3f3f46" stroke-width="1"/>

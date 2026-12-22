@@ -228,7 +228,18 @@ func (s *Service) Upsert(tele models.NodeTelemetry) {
 	}
 
 	s.mu.Lock()
+	// Merge available links from previous + new observation
+	linkMap := map[string]models.TransportLink{}
 	if prev, exists := s.nodes[tele.NodeID]; exists && (tele.LastSeenUnix-prev.LastSeenUnix) <= 20 {
+		for _, l := range prev.AvailableLinks {
+			linkMap[l.Type] = l
+		}
+		if prev.PrimaryIP != "" {
+			pt, _ := classifyLinkType(prev.PrimaryIP)
+			if _, ok := linkMap[pt]; !ok {
+				linkMap[pt] = models.TransportLink{Type: pt, IP: prev.PrimaryIP, LatencyMs: prev.LatencyMs, Reachable: true}
+			}
+		}
 		prevType, prevRank := classifyLinkType(prev.PrimaryIP)
 		// Preserve higher-priority transport (Direct Ethernet > Router LAN > Tailscale) when healthy
 		if prev.PrimaryIP != "" && prevRank > newRank && (prev.RpcPortReachable || prev.AgentPort > 0) {
@@ -247,6 +258,25 @@ func (s *Service) Upsert(tele models.NodeTelemetry) {
 			if tele.TailscaleIP == "" {
 				tele.TailscaleIP = prev.PrimaryIP
 			}
+		}
+	}
+	if tele.PrimaryIP != "" {
+		linkMap[tele.LinkType] = models.TransportLink{Type: tele.LinkType, IP: tele.PrimaryIP, LatencyMs: tele.LatencyMs, Reachable: true}
+	}
+	if tele.DirectEthernetIP != "" {
+		if _, ok := linkMap["direct-ethernet"]; !ok {
+			linkMap["direct-ethernet"] = models.TransportLink{Type: "direct-ethernet", IP: tele.DirectEthernetIP, LatencyMs: tele.LatencyMs, Reachable: true}
+		}
+	}
+	if tele.TailscaleIP != "" {
+		if _, ok := linkMap["tailscale"]; !ok {
+			linkMap["tailscale"] = models.TransportLink{Type: "tailscale", IP: tele.TailscaleIP, LatencyMs: tele.LatencyMs, Reachable: true}
+		}
+	}
+	tele.AvailableLinks = make([]models.TransportLink, 0, len(linkMap))
+	for _, k := range []string{"direct-ethernet", "lan", "tailscale"} {
+		if l, ok := linkMap[k]; ok {
+			tele.AvailableLinks = append(tele.AvailableLinks, l)
 		}
 	}
 	s.nodes[tele.NodeID] = tele
@@ -297,11 +327,15 @@ func ElectClusterCoordinator(local models.NodeTelemetry, peers []models.NodeTele
 }
 
 func (s *Service) ListNodes(settings *models.ClusterSettings) []models.NodeTelemetry {
+	allowTs := settings != nil && settings.AllowTailscale
 	now := time.Now().Unix()
 	s.mu.RLock()
 	outMap := make(map[string]models.NodeTelemetry, len(s.nodes))
 	for k, v := range s.nodes {
 		if now-v.LastSeenUnix <= 45 {
+			if !allowTs && (v.LinkType == "tailscale" || isTailscaleCgnatIP(v.PrimaryIP)) {
+				continue
+			}
 			outMap[k] = v
 		}
 	}
@@ -394,9 +428,11 @@ func (s *Service) ActiveScan(settings *models.ClusterSettings) []models.NodeTele
 		}
 	}
 
-	for _, tsPeer := range sysinfo.GetTailscalePeerIPs() {
-		if !localSet[tsPeer] {
-			candidates = append(candidates, tsPeer)
+	if settings != nil && settings.AllowTailscale {
+		for _, tsPeer := range sysinfo.GetTailscalePeerIPs() {
+			if !localSet[tsPeer] {
+				candidates = append(candidates, tsPeer)
+			}
 		}
 	}
 	for _, sw := range settings.SavedWorkers {
