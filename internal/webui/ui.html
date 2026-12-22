@@ -4246,6 +4246,25 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       });
       const maxPct = Math.max(5, 100 - (items.length - 1) * 5);
       const fmtSliceGb = (pctVal) => reqTotalMb > 0 ? ((reqTotalMb * (pctVal / 100)) / 1024).toFixed(2) + ' GB' : '-- GB';
+      const capPctByOrig = {};
+      allocs.forEach((a, i) => {
+        if (plan.fits && reqTotalMb > 0 && a.contributedMb > 0) {
+          const safeMax = Math.floor(((a.contributedMb * 100) / reqTotalMb) / 5) * 5;
+          capPctByOrig[i] = Math.max(5, Math.min(maxPct, safeMax));
+        } else {
+          capPctByOrig[i] = maxPct;
+        }
+      });
+      const formatSliderLabel = (origIdx, pctVal) => {
+        const a = allocs[origIdx];
+        const sliceMb = reqTotalMb * (pctVal / 100);
+        const over = a && a.contributedMb > 0 && sliceMb > a.contributedMb;
+        return {
+          text: `${fmtSliceGb(pctVal)} • ${pctVal}%${over ? ' (!)' : ''}`,
+          color: over ? '#ef4444' : '#a1a1aa',
+          title: over ? `Exceeds ${a.name} safe RAM cap (${fmtGbFromMb(a.contributedMb)})` : `${fmtSliceGb(pctVal)} of ${a ? fmtGbFromMb(a.contributedMb) : '--'} safe RAM`
+        };
+      };
 
       box.innerHTML = items.map(({ a, idx }) => {
         let tip = '';
@@ -4259,6 +4278,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
         }
         const initVal = Math.max(5, Math.min(maxPct, Math.round((a.splitPercent || Math.round(100 / items.length)) / 5) * 5));
         const initPct = maxPct > 5 ? (((initVal - 5) / (maxPct - 5)) * 100).toFixed(2) : '50';
+        const lblInfo = formatSliderLabel(idx, initVal);
         return `
           <div style="display:flex;align-items:center;gap:8px;font-size:11px;padding:5px 0;border-bottom:1px solid #1b1b20;">
             <span class="lm-hover-info" style="min-width:132px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:default;" data-pop-title="${esc(a.name)}" data-pop-body="${esc(tip)}" data-pop-copy="${esc(a.endpoint === 'local' ? (loc.primaryIp || '127.0.0.1') : a.endpoint)}">${esc(a.name)}</span>
@@ -4266,7 +4286,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
               <input class="lm-slider" type="range" min="5" max="${maxPct}" step="5" value="${initVal}" data-ts-idx="${idx}" style="--pct:${initPct}%;" />
               <div class="lm-slider-ticks">${Array.from({ length: Math.floor((maxPct - 5) / 5) + 1 }, (_, k) => { const v = 5 + k * 5; return `<span class="lm-slider-tick${(v % 25 === 0 || v === 5 || v === maxPct) ? ' major' : ''}"></span>`; }).join('')}</div>
             </div>
-            <span style="min-width:104px;text-align:right;font-family:var(--mono);font-size:10.5px;color:#a1a1aa;white-space:nowrap;" id="tsPctVal${idx}">${fmtSliceGb(initVal)} • ${initVal}%</span>
+            <span style="min-width:104px;text-align:right;font-family:var(--mono);font-size:10.5px;color:${lblInfo.color};white-space:nowrap;" title="${esc(lblInfo.title)}" id="tsPctVal${idx}">${lblInfo.text}</span>
           </div>
         `;
       }).join('');
@@ -4276,7 +4296,9 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
         syncSliderFill(sl);
         sl.addEventListener('input', () => {
           box.dataset.dirty = '1';
-          const v = Math.max(5, Math.min(maxPct, Math.round((parseInt(sl.value, 10) || 5) / 5) * 5));
+          const myOrigIdx = parseInt(sl.dataset.tsIdx, 10);
+          const myCap = capPctByOrig[myOrigIdx] || maxPct;
+          const v = Math.max(5, Math.min(myCap, Math.round((parseInt(sl.value, 10) || 5) / 5) * 5));
           sl.value = String(v);
           syncSliderFill(sl);
 
@@ -4284,7 +4306,14 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
           const others = sliders.filter(x => x !== sl);
           const remaining = 100 - v;
           if (others.length === 1) {
-            others[0].value = String(remaining);
+            const oIdx = parseInt(others[0].dataset.tsIdx, 10);
+            const oCap = capPctByOrig[oIdx] || maxPct;
+            const oVal = Math.min(oCap, remaining);
+            others[0].value = String(oVal);
+            if (oVal < remaining) {
+              sl.value = String(100 - oVal);
+              syncSliderFill(sl);
+            }
           } else if (others.length > 1) {
             const cur = others.map(x => Math.max(5, parseInt(x.value, 10) || 5));
             const curSum = cur.reduce((a, b) => a + b, 0) || others.length * 5;
@@ -4313,7 +4342,12 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
             const val = parseInt(x.value, 10) || 5;
             pctsByOrig[origIdx] = val;
             const lbl = document.getElementById('tsPctVal' + origIdx);
-            if (lbl) lbl.textContent = `${fmtSliceGb(val)} • ${val}%`;
+            const info = formatSliderLabel(origIdx, val);
+            if (lbl) {
+              lbl.textContent = info.text;
+              lbl.style.color = info.color;
+              lbl.title = info.title;
+            }
           });
           if (inp) inp.value = pctsByOrig.join(',');
           setTsDirtyState(true);
