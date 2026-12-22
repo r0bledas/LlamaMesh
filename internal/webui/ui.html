@@ -4056,6 +4056,25 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       renderNotifPanel();
       flashButtonDone(e.currentTarget, 'CLEARED', 1400);
     });
+    document.addEventListener('click', (e) => {
+      const t = e.target;
+      if (!t || !t.closest) return;
+      const inPanel = t.closest('#dlCard, #notifPanel, #topDlBtn, #topNotifBtn');
+      if (inPanel) return;
+      let changed = false;
+      if (dlPanelOpen) {
+        dlPanelOpen = false;
+        const card = document.getElementById('dlCard');
+        if (card) card.classList.add('hidden');
+        changed = true;
+      }
+      const np = document.getElementById('notifPanel');
+      if (np && !np.classList.contains('hidden')) {
+        np.classList.add('hidden');
+        changed = true;
+      }
+      if (changed) syncTopPanelButtons();
+    });
 
     // Sidebar collapse toggle (persisted in localStorage)
     const sbEl = document.getElementById('appSidebar');
