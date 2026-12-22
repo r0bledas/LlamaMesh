@@ -86,6 +86,9 @@ type Manager struct {
 	coordCmd         *exec.Cmd
 	coordRunning     bool
 	coordCmdLine     string
+	coordStartTime   time.Time
+	coordLoadPct     int
+	coordModelSizeMb int64
 	activeCoordPort  int
 	activeModelName  string
 	activeAllocs     []models.NodeAllocationSlice
@@ -299,11 +302,37 @@ func (m *Manager) StatusSummary() map[string]any {
 
 	activePort := m.ActiveCoordinatorPort()
 	coordHealthy := false
+	loadPct := 0
 	if cRun {
 		hc := &http.Client{Timeout: 350 * time.Millisecond}
 		if hr, err := hc.Get(fmt.Sprintf("http://127.0.0.1:%d/health", activePort)); err == nil {
 			coordHealthy = hr.StatusCode == 200
 			_ = hr.Body.Close()
+		}
+		if coordHealthy {
+			loadPct = 100
+		} else {
+			m.mu.Lock()
+			lp := m.coordLoadPct
+			st := m.coordStartTime
+			szMb := m.coordModelSizeMb
+			m.mu.Unlock()
+			estSec := float64(szMb) / 95.0
+			if estSec < 4.0 {
+				estSec = 4.0
+			}
+			timePct := int((time.Since(st).Seconds() / estSec) * 92.0)
+			if timePct > 94 {
+				timePct = 94
+			}
+			if lp > timePct {
+				loadPct = lp
+			} else {
+				loadPct = timePct
+			}
+			if loadPct < 3 {
+				loadPct = 3
+			}
 		}
 	}
 
@@ -328,6 +357,7 @@ func (m *Manager) StatusSummary() map[string]any {
 		"workerCommand":         wCmd,
 		"coordinatorRunning":    cRun,
 		"coordinatorHealthy":    coordHealthy,
+		"coordinatorLoadPct":    loadPct,
 		"coordinatorCommand":    cCmd,
 		"portable": map[string]any{
 			"activeRoot":        models.PortableRoot(),
@@ -945,6 +975,9 @@ func (m *Manager) StartCoordinator(modelPathOverride string) error {
 	m.coordCmd = cmd
 	m.coordRunning = true
 	m.coordCmdLine = plan.ResolvedCommandLine
+	m.coordStartTime = time.Now()
+	m.coordLoadPct = 5
+	m.coordModelSizeMb = chosen.SizeMb
 	m.activeCoordPort = runPort
 	m.activeModelName = chosen.FileName
 	m.activeAllocs = plan.Allocations
@@ -958,8 +991,31 @@ func (m *Manager) StartCoordinator(modelPathOverride string) error {
 	m.mu.Unlock()
 
 	m.CoordLogs.Append("[START] ", plan.ResolvedCommandLine)
-	go streamPipe(stdout, m.CoordLogs, "")
-	go streamPipe(stderr, m.CoordLogs, "")
+	trackLoad := func(line string) {
+		low := strings.ToLower(line)
+		var next int
+		switch {
+		case strings.Contains(low, "model loaded") || strings.Contains(low, "listening on http"):
+			next = 100
+		case strings.Contains(low, "initializing, n_slots") || strings.Contains(low, "prompt sharing"):
+			next = 96
+		case strings.Contains(low, "llama threadpool init"):
+			next = 88
+		case strings.Contains(low, "llm_load_tensors") || strings.Contains(low, "offloaded"):
+			next = 65
+		case strings.Contains(low, "loading model"):
+			next = 12
+		}
+		if next > 0 {
+			m.mu.Lock()
+			if next > m.coordLoadPct {
+				m.coordLoadPct = next
+			}
+			m.mu.Unlock()
+		}
+	}
+	go streamPipeWithHook(stdout, m.CoordLogs, "", trackLoad)
+	go streamPipeWithHook(stderr, m.CoordLogs, "", trackLoad)
 	m.Discovery.BroadcastNow()
 
 	go func() {

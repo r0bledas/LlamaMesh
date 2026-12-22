@@ -409,8 +409,8 @@
     }
     .badge-on { background: #18181b; color: #f4f4f5; border-color: #3f3f46; font-weight: 700; }
     .badge-on::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); display: inline-block; }
-    .badge-warn { color: #f4f4f5; border-color: #52525b; }
-    .badge-warn::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); display: inline-block; }
+    .badge-warn { color: #f59e0b; border-color: #78350f; }
+    .badge-warn::before { content: none; }
 
     .bar-track { width: 100%; height: 10px; background: #09090b; border: 1px solid var(--border-hi); border-radius: 3px; overflow: hidden; }
     .bar-fill { height: 100%; background: #e4e4e7; width: 0%; }
@@ -821,11 +821,18 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      font-size: 19px;
+      font-size: 18px;
       font-weight: 700;
       color: var(--fg);
       line-height: 1.3;
       letter-spacing: -0.2px;
+      min-width: 0;
+    }
+    .hero-status-line > span:last-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
     }
     .status-dot-lg {
       width: 9px;
@@ -1187,10 +1194,10 @@
               </div>
               <div id="coordLoadBarWrap" class="hidden" style="display:flex;flex-direction:column;gap:5px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:10.5px;color:#f59e0b;">
-                  <span style="display:inline-flex;align-items:center;gap:6px;"><span class="oc-spinner" style="--spinner-size:12px;"></span><span id="coordLoadBarLbl">LOADING MODEL WEIGHTS INTO MESH...</span></span>
-                  <span>WAIT FOR HTTP 200</span>
+                  <span id="coordLoadBarLbl">LOADING MODEL INTO RAM &amp; RPC...</span>
+                  <strong id="coordLoadBarPct" style="color:#f59e0b;">0%</strong>
                 </div>
-                <div class="bar-track" style="height:8px;border-color:#f59e0b;"><div class="bar-fill-loading"></div></div>
+                <div class="bar-track" style="height:8px;border-color:#78350f;"><div class="bar-fill" id="coordLoadBarFill" style="background:#f59e0b;width:0%;transition:width 400ms ease;"></div></div>
               </div>
 
               <div class="field" style="min-width:0;">
@@ -2146,17 +2153,23 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       } else if (wStarting) {
         wBadge.innerHTML = `${OC_SPINNER_SM}<span>${state.workerInstalling ? 'INSTALLING ' + (dl.progress || 0) + '%' : 'STARTING...'}</span>`;
         wBadge.className = 'badge badge-warn';
-        if (wDot) wDot.className = 'status-dot-lg warn';
-        wHero.innerHTML = `${OC_SPINNER_HTML}<span>${state.workerInstalling
+        if (wDot) {
+          wDot.className = 'oc-spinner';
+          wDot.style.cssText = '--spinner-size:15px;color:#f59e0b;';
+        }
+        wHero.textContent = state.workerInstalling
           ? `Installing llama.cpp Engine (${dl.progress || 0}%)...`
-          : `Starting rpc-server on :${loc.rpcPort}...`}</span>`;
+          : `Starting rpc-server on :${loc.rpcPort}...`;
         wSub.textContent = state.workerInstalling
           ? 'Worker will launch automatically as soon as engine extraction completes.'
           : 'Verifying local TCP RPC listener...';
       } else {
         wBadge.textContent = 'STOPPED';
         wBadge.className = 'badge';
-        if (wDot) wDot.className = 'status-dot-lg';
+        if (wDot) {
+          wDot.className = 'status-dot-lg';
+          wDot.style.cssText = '';
+        }
         wHero.textContent = 'Worker Stopped — Port :' + loc.rpcPort + ' Closed';
         wSub.textContent = 'Adjust your local RAM cap if needed, then click Start RPC Worker to donate compute.';
       }
@@ -2206,22 +2219,42 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       const cleanSelModel = state.selectedModel ? (state.selectedModel.fileName || '').replace(/\.gguf$/i, '') : 'No Model Selected';
       const cLoadWrap = document.getElementById('coordLoadBarWrap');
       const cLoadLbl = document.getElementById('coordLoadBarLbl');
+      const cLoadPctEl = document.getElementById('coordLoadBarPct');
+      const cLoadFill = document.getElementById('coordLoadBarFill');
+      const loadPct = Math.max(0, Math.min(100, state.coordinatorLoadPct || 0));
       if (state.coordinatorRunning) {
-        cBadge.innerHTML = state.coordinatorHealthy ? `SERVING :${activePort}` : `${OC_SPINNER_SM}<span>LOADING :${activePort}</span>`;
+        cBadge.innerHTML = state.coordinatorHealthy ? `SERVING :${activePort}` : `${OC_SPINNER_SM}<span>LOADING ${loadPct}%</span>`;
         cBadge.className = 'badge ' + (state.coordinatorHealthy ? 'badge-on' : 'badge-warn');
-        if (cDot) cDot.className = 'status-dot-lg ' + (state.coordinatorHealthy ? 'on' : 'warn');
-        if (cHero) cHero.innerHTML = state.coordinatorHealthy
-          ? esc(`Serving ${truncTxt(cleanSelModel, 34)} on :${activePort}`)
-          : `${OC_SPINNER_HTML}<span>${esc(`Loading ${truncTxt(cleanSelModel, 32)} into Mesh...`)}</span>`;
+        if (cDot) {
+          if (state.coordinatorHealthy) {
+            cDot.className = 'status-dot-lg on';
+            cDot.style.cssText = '';
+          } else {
+            cDot.className = 'oc-spinner';
+            cDot.style.cssText = '--spinner-size:16px;color:#f59e0b;';
+          }
+        }
+        if (cHero) {
+          cHero.textContent = state.coordinatorHealthy
+            ? `Serving: ${cleanSelModel}`
+            : `Loading: ${cleanSelModel}`;
+          cHero.title = cleanSelModel;
+        }
         if (cLoadWrap) cLoadWrap.classList.toggle('hidden', !!state.coordinatorHealthy);
-        if (cLoadLbl && !state.coordinatorHealthy) cLoadLbl.textContent = `LOADING ${truncTxt(cleanSelModel, 28)} INTO RAM & RPC...`;
+        if (cLoadLbl && !state.coordinatorHealthy) cLoadLbl.textContent = `LOADING WEIGHTS INTO RAM & RPC`;
+        if (cLoadPctEl) cLoadPctEl.textContent = `${loadPct}%`;
+        if (cLoadFill) cLoadFill.style.width = `${loadPct}%`;
       } else {
         cBadge.textContent = 'STOPPED';
         cBadge.className = 'badge';
-        if (cDot) cDot.className = 'status-dot-lg';
-        if (cHero) cHero.textContent = state.selectedModel
-          ? truncTxt(cleanSelModel, 44)
-          : 'No Local GGUF Found — Open Models Hub';
+        if (cDot) {
+          cDot.className = 'status-dot-lg';
+          cDot.style.cssText = '';
+        }
+        if (cHero) {
+          cHero.textContent = state.selectedModel ? cleanSelModel : 'No Local GGUF Found — Open Models Hub';
+          cHero.title = cleanSelModel;
+        }
         if (cLoadWrap) cLoadWrap.classList.add('hidden');
       }
       const cBtn = document.getElementById('toggleCoordBtn');
