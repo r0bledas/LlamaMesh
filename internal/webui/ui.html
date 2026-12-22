@@ -973,7 +973,7 @@
             <span class="topo-stat" id="topoNodesStat" title="Total active nodes in this LlamaMesh cluster">NODES: 1</span>
             <span class="topo-stat" id="topoPoolStat" title="Combined safe RAM/VRAM budget pooled across all active nodes">POOL: -- GB</span>
             <span class="topo-stat" id="topoModeStat" title="DISTRIBUTED = model layers split across multiple PCs via RPC. LOCAL = running on Coordinator only.">LOCAL</span>
-            <button class="btn btn-sm" id="topoScanBtn" type="button" title="Actively scan LAN and Tailscale for LlamaMesh peers">
+            <button class="btn btn-sm" id="topoScanBtn" type="button" style="min-width:98px;" title="Actively scan LAN and Tailscale for LlamaMesh peers">
               <svg viewBox="0 0 16 16" width="12" height="12" fill="none"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7M13.5 2.5v2.8h-2.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
               <span>RESCAN</span>
             </button>
@@ -1082,7 +1082,7 @@
                 <label for="modelSelect" style="min-height:auto;font-size:12px;font-weight:600;color:var(--off);">Local GGUF Model (Zero-Copy)</label>
                 <div style="display:flex;gap:6px;align-items:center;min-width:0;width:100%;">
                   <select id="modelSelect" class="select" style="flex:1;min-width:0;width:100%;height:34px;font-size:13px;overflow:hidden;text-overflow:ellipsis;"></select>
-                  <button class="btn btn-sm" id="refreshModelsBtn" type="button" style="flex-shrink:0;height:34px;" title="Rescan local GGUF folders">
+                  <button class="btn btn-sm" id="refreshModelsBtn" type="button" style="flex-shrink:0;height:34px;min-width:98px;" title="Rescan local GGUF folders">
                     <svg viewBox="0 0 16 16" width="12" height="12" fill="none"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7M13.5 2.5v2.8h-2.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
                     <span>RESCAN</span>
                   </button>
@@ -1682,6 +1682,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       btn.innerHTML = curHtml;
       const finalW = Math.ceil(maxW);
       if (finalW > 0) {
+        btn.style.width = finalW + 'px';
         btn.style.minWidth = finalW + 'px';
         btn.dataset.lockedW = String(finalW);
       } else {
@@ -3044,7 +3045,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
 
     document.getElementById('refreshModelsBtn').addEventListener('click', async () => {
       const btn = document.getElementById('refreshModelsBtn');
-      setButtonBusy(btn, 'SCANNING', 'SCANNED');
+      setButtonBusy(btn, 'SCANNING', '99 FOUND');
       try {
         const res = await api('/api/models/rescan', 'POST', {});
         document.getElementById('modelSelect').dataset.sig = '';
@@ -3063,8 +3064,8 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       const sp = document.getElementById('topoRadarSpinner');
       activeScanRunning = true;
       if (sp) sp.classList.remove('hidden');
-      setButtonBusy(b1, 'SCANNING', 'SCANNED');
-      setButtonBusy(b2, 'SCANNING', 'SCANNED');
+      setButtonBusy(b1, 'SCANNING', '99 PEERS');
+      setButtonBusy(b2, 'SCANNING', '99 PEERS');
       triggerTopologyRadarOnce();
       try {
         const nodes = await api('/api/scan', 'POST', {});
