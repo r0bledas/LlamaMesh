@@ -414,6 +414,16 @@
 
     .bar-track { width: 100%; height: 10px; background: #09090b; border: 1px solid var(--border-hi); border-radius: 3px; overflow: hidden; }
     .bar-fill { height: 100%; background: #e4e4e7; width: 0%; }
+    @keyframes lmLoadSweep {
+      0%   { transform: translateX(-100%); }
+      100% { transform: translateX(300%); }
+    }
+    .bar-fill-loading {
+      height: 100%;
+      width: 38%;
+      background: linear-gradient(90deg, #b45309 0%, #f59e0b 50%, #fde68a 100%);
+      animation: lmLoadSweep 1.35s ease-in-out infinite;
+    }
 
     .kv-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); padding: 6px 0; border-bottom: 1px solid #1e1e24; }
     .kv-row:last-child { border-bottom: 0; }
@@ -1174,6 +1184,13 @@
               <div class="hero-status-line">
                 <span class="status-dot-lg" id="coordHeroDot"></span>
                 <span id="coordHeroTitle">Standby — Ready to Host Model</span>
+              </div>
+              <div id="coordLoadBarWrap" class="hidden" style="display:flex;flex-direction:column;gap:5px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:10.5px;color:#f59e0b;">
+                  <span style="display:inline-flex;align-items:center;gap:6px;"><span class="oc-spinner" style="--spinner-size:12px;"></span><span id="coordLoadBarLbl">LOADING MODEL WEIGHTS INTO MESH...</span></span>
+                  <span>WAIT FOR HTTP 200</span>
+                </div>
+                <div class="bar-track" style="height:8px;border-color:#f59e0b;"><div class="bar-fill-loading"></div></div>
               </div>
 
               <div class="field" style="min-width:0;">
@@ -2187,6 +2204,8 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       const cDot = document.getElementById('coordHeroDot');
       const cHero = document.getElementById('coordHeroTitle');
       const cleanSelModel = state.selectedModel ? (state.selectedModel.fileName || '').replace(/\.gguf$/i, '') : 'No Model Selected';
+      const cLoadWrap = document.getElementById('coordLoadBarWrap');
+      const cLoadLbl = document.getElementById('coordLoadBarLbl');
       if (state.coordinatorRunning) {
         cBadge.innerHTML = state.coordinatorHealthy ? `SERVING :${activePort}` : `${OC_SPINNER_SM}<span>LOADING :${activePort}</span>`;
         cBadge.className = 'badge ' + (state.coordinatorHealthy ? 'badge-on' : 'badge-warn');
@@ -2194,6 +2213,8 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
         if (cHero) cHero.innerHTML = state.coordinatorHealthy
           ? esc(`Serving ${truncTxt(cleanSelModel, 34)} on :${activePort}`)
           : `${OC_SPINNER_HTML}<span>${esc(`Loading ${truncTxt(cleanSelModel, 32)} into Mesh...`)}</span>`;
+        if (cLoadWrap) cLoadWrap.classList.toggle('hidden', !!state.coordinatorHealthy);
+        if (cLoadLbl && !state.coordinatorHealthy) cLoadLbl.textContent = `LOADING ${truncTxt(cleanSelModel, 28)} INTO RAM & RPC...`;
       } else {
         cBadge.textContent = 'STOPPED';
         cBadge.className = 'badge';
@@ -2201,6 +2222,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
         if (cHero) cHero.textContent = state.selectedModel
           ? truncTxt(cleanSelModel, 44)
           : 'No Local GGUF Found — Open Models Hub';
+        if (cLoadWrap) cLoadWrap.classList.add('hidden');
       }
       const cBtn = document.getElementById('toggleCoordBtn');
       if (cBtn && !cBtn.dataset.busy) {
