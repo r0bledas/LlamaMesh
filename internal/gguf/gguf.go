@@ -1,6 +1,7 @@
 package gguf
 
 import (
+	"bufio"
 	"encoding/binary"
 	"fmt"
 	"io"
@@ -29,6 +30,12 @@ type cachedGgufInfo struct {
 	size    int64
 	modUnix int64
 	info    models.GgufModelInfo
+}
+
+func InvalidateInspectCache() {
+	inspectCacheMu.Lock()
+	inspectCache = map[string]cachedGgufInfo{}
+	inspectCacheMu.Unlock()
 }
 
 func ScanDirectory(dir string, includeMmproj bool) []models.GgufModelInfo {
@@ -165,12 +172,13 @@ func InspectFile(path string) (models.GgufModelInfo, bool) {
 		return models.GgufModelInfo{}, false
 	}
 	defer f.Close()
+	br := bufio.NewReaderSize(f, 64*1024)
 
 	var magic, ver uint32
-	if binary.Read(f, binary.LittleEndian, &magic) != nil || magic != ggufMagic {
+	if binary.Read(br, binary.LittleEndian, &magic) != nil || magic != ggufMagic {
 		return models.GgufModelInfo{}, false
 	}
-	if binary.Read(f, binary.LittleEndian, &ver) != nil {
+	if binary.Read(br, binary.LittleEndian, &ver) != nil {
 		return models.GgufModelInfo{}, false
 	}
 
@@ -200,8 +208,8 @@ func InspectFile(path string) (models.GgufModelInfo, bool) {
 	}
 
 	var tensorCount, kvCount uint64
-	if binary.Read(f, binary.LittleEndian, &tensorCount) != nil ||
-		binary.Read(f, binary.LittleEndian, &kvCount) != nil {
+	if binary.Read(br, binary.LittleEndian, &tensorCount) != nil ||
+		binary.Read(br, binary.LittleEndian, &kvCount) != nil {
 		return m, true
 	}
 	m.TensorCount = tensorCount
@@ -214,15 +222,21 @@ func InspectFile(path string) (models.GgufModelInfo, bool) {
 	kvInt := map[string]int{}
 
 	for i := uint64(0); i < maxKv; i++ {
-		key, err := readString(f, 256)
+		key, err := readString(br, 256)
 		if err != nil {
 			break
 		}
 		var vtype uint32
-		if binary.Read(f, binary.LittleEndian, &vtype) != nil {
+		if binary.Read(br, binary.LittleEndian, &vtype) != nil {
 			break
 		}
-		sVal, iVal, isStr, isInt, err := readValue(f, vtype, 0)
+		// Skip huge tokenizer vocab arrays once architecture metadata has already been read
+		if vtype == 9 && strings.HasPrefix(key, "tokenizer.") && kvStr["general.architecture"] != "" {
+			if _, ok := kvInt[kvStr["general.architecture"]+".block_count"]; ok {
+				break
+			}
+		}
+		sVal, iVal, isStr, isInt, err := readValue(br, vtype, 0)
 		if err != nil {
 			break
 		}
@@ -420,11 +434,15 @@ func BuildPlan(
 	if port <= 0 {
 		port = 8080
 	}
-	if !sysinfo.IsTcpPortFree(port) {
+	if local.CoordinatorRunning && local.CoordinatorPort > 0 {
+		// Coordinator is already active on local.CoordinatorPort — keep it stable and do not probe/shift!
+		port = local.CoordinatorPort
+	} else if !sysinfo.IsTcpPortFree(port) {
 		if nextPort := sysinfo.FindNextFreeTcpPort(port+1, 25); nextPort != port {
 			port = nextPort
 		}
 	}
+	plan.ResolvedPort = port
 
 	args := []string{
 		"-m", model.FilePath,
@@ -676,15 +694,34 @@ func quoteArg(s string) string {
 	return s
 }
 
-func readString(r io.ReadSeeker, maxKeep int) (string, error) {
-	var length uint64
-	if err := binary.Read(r, binary.LittleEndian, &length); err != nil {
+func discardN(r *bufio.Reader, n int64) error {
+	for n > 0 {
+		step := n
+		if step > 1<<30 {
+			step = 1 << 30
+		}
+		skipped, err := r.Discard(int(step))
+		n -= int64(skipped)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func readString(r *bufio.Reader, maxKeep int) (string, error) {
+	var lenBuf [8]byte
+	if _, err := io.ReadFull(r, lenBuf[:]); err != nil {
 		return "", err
 	}
+	length := binary.LittleEndian.Uint64(lenBuf[:])
 	if length > 16*1024*1024 {
 		return "", fmt.Errorf("oversized string")
 	}
 	n := int(length)
+	if n == 0 {
+		return "", nil
+	}
 	if n <= maxKeep {
 		buf := make([]byte, n)
 		if _, err := io.ReadFull(r, buf); err != nil {
@@ -692,17 +729,20 @@ func readString(r io.ReadSeeker, maxKeep int) (string, error) {
 		}
 		return string(buf), nil
 	}
+	if maxKeep <= 0 {
+		return "", discardN(r, int64(n))
+	}
 	buf := make([]byte, maxKeep)
 	if _, err := io.ReadFull(r, buf); err != nil {
 		return "", err
 	}
-	if _, err := r.Seek(int64(n-maxKeep), io.SeekCurrent); err != nil {
+	if err := discardN(r, int64(n-maxKeep)); err != nil {
 		return "", err
 	}
 	return string(buf), nil
 }
 
-func readValue(r io.ReadSeeker, vtype uint32, depth int) (string, int, bool, bool, error) {
+func readValue(r *bufio.Reader, vtype uint32, depth int) (string, int, bool, bool, error) {
 	if depth > 3 {
 		return "", 0, false, false, fmt.Errorf("array depth")
 	}
@@ -712,44 +752,51 @@ func readValue(r io.ReadSeeker, vtype uint32, depth int) (string, int, bool, boo
 		_, err := io.ReadFull(r, b[:])
 		return "", int(b[0]), false, true, err
 	case 2:
-		var v uint16
-		err := binary.Read(r, binary.LittleEndian, &v)
-		return "", int(v), false, true, err
+		var b [2]byte
+		if _, err := io.ReadFull(r, b[:]); err != nil {
+			return "", 0, false, true, err
+		}
+		return "", int(binary.LittleEndian.Uint16(b[:])), false, true, nil
 	case 3:
-		var v int16
-		err := binary.Read(r, binary.LittleEndian, &v)
-		return "", int(v), false, true, err
+		var b [2]byte
+		if _, err := io.ReadFull(r, b[:]); err != nil {
+			return "", 0, false, true, err
+		}
+		return "", int(int16(binary.LittleEndian.Uint16(b[:]))), false, true, nil
 	case 4:
-		var v uint32
-		err := binary.Read(r, binary.LittleEndian, &v)
-		return "", int(v), false, true, err
+		var b [4]byte
+		if _, err := io.ReadFull(r, b[:]); err != nil {
+			return "", 0, false, true, err
+		}
+		return "", int(binary.LittleEndian.Uint32(b[:])), false, true, nil
 	case 5:
-		var v int32
-		err := binary.Read(r, binary.LittleEndian, &v)
-		return "", int(v), false, true, err
+		var b [4]byte
+		if _, err := io.ReadFull(r, b[:]); err != nil {
+			return "", 0, false, true, err
+		}
+		return "", int(int32(binary.LittleEndian.Uint32(b[:]))), false, true, nil
 	case 6:
-		var v uint32
-		err := binary.Read(r, binary.LittleEndian, &v)
-		return "", 0, false, false, err
+		return "", 0, false, false, discardN(r, 4)
 	case 8:
-		s, err := readString(r, 256)
-		return s, 0, true, false, err
+		keep := 256
+		if depth > 0 {
+			keep = 0
+		}
+		s, err := readString(r, keep)
+		return s, 0, depth == 0, false, err
 	case 9:
-		var elemType uint32
-		var count uint64
-		if err := binary.Read(r, binary.LittleEndian, &elemType); err != nil {
+		var hdr [12]byte
+		if _, err := io.ReadFull(r, hdr[:]); err != nil {
 			return "", 0, false, false, err
 		}
-		if err := binary.Read(r, binary.LittleEndian, &count); err != nil {
-			return "", 0, false, false, err
-		}
+		elemType := binary.LittleEndian.Uint32(hdr[0:4])
+		count := binary.LittleEndian.Uint64(hdr[4:12])
 		if count > 2_000_000 {
 			return "", 0, false, false, fmt.Errorf("array too large")
 		}
 		fixed := fixedElemSize(elemType)
 		if fixed > 0 {
-			_, err := r.Seek(int64(count)*int64(fixed), io.SeekCurrent)
-			return "", 0, false, false, err
+			return "", 0, false, false, discardN(r, int64(count)*int64(fixed))
 		}
 		for i := uint64(0); i < count; i++ {
 			if _, _, _, _, err := readValue(r, elemType, depth+1); err != nil {
@@ -758,9 +805,11 @@ func readValue(r io.ReadSeeker, vtype uint32, depth int) (string, int, bool, boo
 		}
 		return "", 0, false, false, nil
 	case 10, 11, 12:
-		var v uint64
-		err := binary.Read(r, binary.LittleEndian, &v)
-		return "", int(v), false, vtype != 12, err
+		var b [8]byte
+		if _, err := io.ReadFull(r, b[:]); err != nil {
+			return "", 0, false, false, err
+		}
+		return "", int(binary.LittleEndian.Uint64(b[:])), false, vtype != 12, nil
 	default:
 		return "", 0, false, false, fmt.Errorf("unknown gguf vtype %d", vtype)
 	}

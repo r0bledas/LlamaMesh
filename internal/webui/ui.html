@@ -35,6 +35,44 @@
     ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 4px; }
     ::-webkit-scrollbar-thumb:hover { background: #52525b; }
     .hidden { display: none !important; }
+    /* OpenCode Soft Radar 5x5 Dot-Grid Spinner (90fps APNG mask + vector dot grid, 0% JS CPU) */
+    .oc-spinner {
+      --spinner-frames: url("data:image/png;base64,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");
+      --spinner-grid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='1' width='2' height='2' rx='0.48'/%3E%3Crect x='4' y='1' width='2' height='2' rx='0.48'/%3E%3Crect x='7' y='1' width='2' height='2' rx='0.48'/%3E%3Crect x='10' y='1' width='2' height='2' rx='0.48'/%3E%3Crect x='13' y='1' width='2' height='2' rx='0.48'/%3E%3Crect x='1' y='4' width='2' height='2' rx='0.48'/%3E%3Crect x='4' y='4' width='2' height='2' rx='0.48'/%3E%3Crect x='7' y='4' width='2' height='2' rx='0.48'/%3E%3Crect x='10' y='4' width='2' height='2' rx='0.48'/%3E%3Crect x='13' y='4' width='2' height='2' rx='0.48'/%3E%3Crect x='1' y='7' width='2' height='2' rx='0.48'/%3E%3Crect x='4' y='7' width='2' height='2' rx='0.48'/%3E%3Crect x='7' y='7' width='2' height='2' rx='0.48'/%3E%3Crect x='10' y='7' width='2' height='2' rx='0.48'/%3E%3Crect x='13' y='7' width='2' height='2' rx='0.48'/%3E%3Crect x='1' y='10' width='2' height='2' rx='0.48'/%3E%3Crect x='4' y='10' width='2' height='2' rx='0.48'/%3E%3Crect x='7' y='10' width='2' height='2' rx='0.48'/%3E%3Crect x='10' y='10' width='2' height='2' rx='0.48'/%3E%3Crect x='13' y='10' width='2' height='2' rx='0.48'/%3E%3Crect x='1' y='13' width='2' height='2' rx='0.48'/%3E%3Crect x='4' y='13' width='2' height='2' rx='0.48'/%3E%3Crect x='7' y='13' width='2' height='2' rx='0.48'/%3E%3Crect x='10' y='13' width='2' height='2' rx='0.48'/%3E%3Crect x='13' y='13' width='2' height='2' rx='0.48'/%3E%3C/svg%3E");
+      position: relative;
+      display: inline-block;
+      width: var(--spinner-size, 15px);
+      height: var(--spinner-size, 15px);
+      aspect-ratio: 1;
+      flex-shrink: 0;
+      vertical-align: middle;
+      color: inherit;
+      -webkit-mask-image: var(--spinner-grid);
+      mask-image: var(--spinner-grid);
+      -webkit-mask-size: 100% 100%;
+      mask-size: 100% 100%;
+      forced-color-adjust: none;
+    }
+    .oc-spinner::before {
+      position: absolute;
+      inset: 0;
+      background-color: currentColor;
+      content: "";
+      -webkit-mask-image: var(--spinner-frames);
+      mask-image: var(--spinner-frames);
+      -webkit-mask-size: 93.75% 93.75%;
+      mask-size: 93.75% 93.75%;
+      -webkit-mask-position: center;
+      mask-position: center;
+      -webkit-mask-repeat: no-repeat;
+      mask-repeat: no-repeat;
+    }
+    .oc-inline-load {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+    }
 
     .topbar {
       height: 50px;
@@ -521,7 +559,7 @@
     }
     .file-row:hover { border-color: var(--border-hi); }
 
-    /* Topology Graph Panel */
+    /* Topology Graph Panel (Centered Pulse Rings + Smooth Mesh Transition, Zero Footer Clutter) */
     .topo-wrap {
       background: #09090b;
       border: 1px solid var(--border);
@@ -535,20 +573,45 @@
       width: 100%;
       min-width: 720px;
       height: auto;
-      font-family: "Consolas", "Courier New", monospace;
+      font-family: var(--sans);
     }
+    .topo-mono { font-family: var(--mono); }
     .topo-node-click { cursor: pointer; }
-    .topo-node-click:hover .topo-box { stroke: #ffffff; }
-    .topo-legend {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-      font-size: 10px;
-      color: var(--muted);
-      padding-top: 6px;
-      border-top: 1px solid #1f1f1f;
+    .topo-node-click:hover .topo-box { stroke: #f4f4f5; }
+    .topo-glide-group {
+      transition: transform 440ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease;
+      will-change: transform, opacity;
+    }
+    .topo-fade-layer {
+      transition: opacity 360ms ease;
+      will-change: opacity;
+    }
+    @keyframes topoRingExpand {
+      0%   { transform: scale(0.88); opacity: 0; }
+      10%  { opacity: 0.56; }
+      68%  { opacity: 0.14; }
+      100% { transform: scale(4.55); opacity: 0; }
+    }
+    @keyframes topoBurstExpand {
+      0%   { transform: scale(0.95); opacity: 0.78; }
+      100% { transform: scale(4.85); opacity: 0; }
+    }
+    .topo-ring-ambient {
+      transform-origin: 0px 0px;
+      animation: topoRingExpand 4.2s cubic-bezier(0.14, 0.72, 0.24, 1) infinite;
+      pointer-events: none;
+    }
+    .topo-ring-burst {
+      transform-origin: 0px 0px;
+      animation: topoBurstExpand 1.25s cubic-bezier(0.16, 1, 0.3, 1) 1 forwards;
+      pointer-events: none;
+    }
+    @keyframes workerSlideIn {
+      from { opacity: 0; transform: translateX(28px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+    .topo-worker-enter {
+      animation: workerSlideIn 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
     .topo-badge-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
     .topo-stat {
@@ -563,7 +626,7 @@
       color: var(--fg);
       padding: 0 9px;
       font-family: var(--mono);
-      font-size: 10px;
+      font-size: 10.5px;
       box-sizing: border-box;
       cursor: default;
     }
@@ -574,27 +637,145 @@
       border: 1px solid var(--border-hi);
       border-radius: 4px;
       font-family: var(--mono);
-      font-size: 10px;
+      font-size: 10.5px;
       height: 26px;
       padding: 0 8px;
       outline: none;
     }
     .topo-coord-sel:focus { border-color: #ffffff; }
-    @keyframes topoSweep {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
+
+    /* Distance-Readable Role Switcher & Dedicated Engine Cards (/raudesign v2) */
+    .role-switcher-bar {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 16px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
     }
-    @keyframes topoPulseOnce {
-      0% { r: 10; opacity: 0.9; stroke-width: 2; }
-      100% { r: 210; opacity: 0; stroke-width: 0.6; }
+    .role-switcher-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
     }
-    .radar-sweep {
-      transform-origin: center;
-      transform-box: fill-box;
-      animation: topoSweep 3.2s linear infinite;
+    .role-switcher-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--fg);
+      letter-spacing: -0.1px;
     }
-    .radar-pulse-once {
-      animation: topoPulseOnce 1.1s ease-out 1 forwards;
+    .role-switcher-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .role-seg {
+      display: inline-grid;
+      grid-template-columns: 1fr 1fr;
+      background: #09090b;
+      border: 1px solid var(--border-hi);
+      border-radius: 6px;
+      padding: 3px;
+      gap: 3px;
+      min-width: 390px;
+    }
+    @media (max-width: 640px) { .role-seg { min-width: 100%; width: 100%; } }
+    .role-seg-btn {
+      height: 36px;
+      padding: 0 16px;
+      border: 0;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .role-seg-btn:hover { color: var(--fg); background: #141418; }
+    .role-seg-btn.active {
+      background: #f4f4f5;
+      color: #09090b;
+      font-weight: 700;
+    }
+    .hero-card-title {
+      font-family: var(--sans);
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--fg);
+      letter-spacing: -0.1px;
+    }
+    .hero-status-line {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--fg);
+      line-height: 1.3;
+      letter-spacing: -0.2px;
+    }
+    .status-dot-lg {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #52525b;
+      flex-shrink: 0;
+    }
+    .status-dot-lg.on { background: var(--ok); }
+    .status-dot-lg.warn { background: var(--warn); }
+    .metric-tiles-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    @media (max-width: 720px) { .metric-tiles-3 { grid-template-columns: 1fr; } }
+    .metric-tile {
+      background: #09090b;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+    .metric-tile-k {
+      font-size: 11.5px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .metric-tile-v {
+      font-family: var(--mono);
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--fg);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .btn-engine-lg {
+      width: 100%;
+      height: 44px;
+      font-size: 14px;
+      font-weight: 700;
+      border-radius: 5px;
+    }
+    .portable-strip {
+      background: #09090b;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
     }
 
     /* /raudesign 3-Column LM Studio-Style Models Hub */
@@ -641,9 +822,16 @@
     .hub-item-meta { font-size: 10px; color: #888888; display: flex; justify-content: space-between; gap: 6px; }
     .hub-cap-row { display: flex; gap: 4px; flex-wrap: wrap; }
     .hub-cap-tag {
-      min-width: 58px; text-align: center; padding: 1px 5px; font-size: 9px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+      min-width: 58px; text-align: center; padding: 2px 6px; font-size: 9px;
       border: 1px solid #444444; color: #cccccc; background: #000000; box-sizing: border-box;
+      border-radius: 3px;
     }
+    .hub-cap-tag svg { width: 11px; height: 11px; flex-shrink: 0; }
+    .hub-stat-inline {
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .hub-stat-inline svg { width: 11px; height: 11px; flex-shrink: 0; opacity: 0.85; }
     .hub-detail-col { padding: 14px; gap: 12px; overflow-y: auto; max-height: 615px; }
     .hub-dl-box {
       background: #000000; border: 1px solid #444444; padding: 10px;
@@ -773,190 +961,276 @@
 
     <!-- TAB 1: CLUSTER DASHBOARD -->
     <section id="tab-dashboard">
-      <!-- Live Topology Graph Panel -->
+      <!-- Live Topology Graph Panel (Zero text clutter underneath) -->
       <div class="panel">
         <div class="panel-head">
-          <span>MESH TOPOLOGY // LIVE CLUSTER GRAPH</span>
+          <span class="hero-card-title" style="display:inline-flex;align-items:center;gap:8px;">
+            <span class="oc-spinner hidden" id="topoRadarSpinner" style="--spinner-size:14px;" title="Scanning LAN, Direct Ethernet &amp; Tailscale"></span>
+            <span>Mesh Topology</span>
+          </span>
           <div class="topo-badge-row">
-            <select id="topoCoordSelect" class="topo-coord-sel" title="Coordinator = the main PC hosting the model and API. Switch to hand control to another node."></select>
-            <span class="topo-stat" id="topoNodesStat" title="NODES: Total computers in this cluster (1 Coordinator + discovered remote Workers)">NODES: 1</span>
-            <span class="topo-stat" id="topoPoolStat" title="POOL: Combined safe RAM/VRAM budget pooled across all active nodes for splitting models">POOL: -- MB</span>
-            <span class="topo-stat" id="topoModeStat" title="DISTRIBUTED = model layers split across multiple PCs via RPC. LOCAL = running only on this PC.">LOCAL</span>
-            <button class="btn btn-sm" id="topoScanBtn" type="button" title="Actively scan your LAN and Tailscale network for LlamaMesh workers">
+            <select id="topoCoordSelect" class="topo-coord-sel" title="Active Cluster Coordinator across the mesh. Select another node to transfer Coordinator role in-place."></select>
+            <span class="topo-stat" id="topoNodesStat" title="Total active nodes in this LlamaMesh cluster">NODES: 1</span>
+            <span class="topo-stat" id="topoPoolStat" title="Combined safe RAM/VRAM budget pooled across all active nodes">POOL: -- GB</span>
+            <span class="topo-stat" id="topoModeStat" title="DISTRIBUTED = model layers split across multiple PCs via RPC. LOCAL = running on Coordinator only.">LOCAL</span>
+            <button class="btn btn-sm" id="topoScanBtn" type="button" title="Actively scan LAN and Tailscale for LlamaMesh peers">
               <svg viewBox="0 0 16 16" width="12" height="12" fill="none"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7M13.5 2.5v2.8h-2.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
               <span>RESCAN</span>
             </button>
           </div>
         </div>
-        <div class="panel-body" style="gap:8px;">
+        <div class="panel-body" style="padding:12px;">
           <div class="topo-wrap">
-            <svg id="topologySvg" class="topo-svg" viewBox="0 0 1120 240" xmlns="http://www.w3.org/2000/svg">
-              <defs><pattern id="topoInitGrid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 24 0 L 0 0 0 24" fill="none" stroke="#18181b" stroke-width="1"/></pattern></defs>
-              <rect x="0" y="0" width="1120" height="240" fill="#09090b"/><rect x="0" y="0" width="1120" height="240" fill="url(#topoInitGrid)"/>
-              <text x="560" y="124" fill="#71717a" font-size="11" text-anchor="middle">LOADING CLUSTER TOPOLOGY...</text>
-            </svg>
-          </div>
-          <div class="topo-legend">
-            <span id="topoSummaryLine">COORDINATOR -&gt; RPC WORKERS // CLICK ANY WORKER NODE TO TOGGLE RPC</span>
-            <span>SOLID LINE: ACTIVE RPC TENSOR SPLIT &nbsp;|&nbsp; DASHED LINE: IDLE / LOCAL-ONLY</span>
+            <svg id="topologySvg" class="topo-svg" viewBox="0 0 1120 244" xmlns="http://www.w3.org/2000/svg"></svg>
           </div>
         </div>
       </div>
 
-      <div class="grid-2">
-        <!-- Role A: Helper Machine (Worker) -->
+      <!-- Explicit Portable Role Picker -->
+      <div class="role-switcher-bar">
+        <div class="role-switcher-meta">
+          <span class="role-switcher-title" id="thisDeviceRoleHeading">This Device Role</span>
+          <span class="role-switcher-sub" id="thisDeviceRoleSub">Choose how this computer participates in the mesh — uses its own local folders and engine settings.</span>
+        </div>
+        <div class="role-seg" role="tablist" aria-label="Device Role">
+          <button class="role-seg-btn active" id="pickRoleCoordBtn" type="button">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none"><rect x="2" y="2.5" width="12" height="11" rx="1.5" stroke="currentColor" stroke-width="1.5"/><path d="M2 6h12M5 10h6" stroke="currentColor" stroke-width="1.4"/></svg>
+            <span>Coordinator (Host Model)</span>
+          </button>
+          <button class="role-seg-btn" id="pickRoleWorkerBtn" type="button">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none"><circle cx="4" cy="8" r="2.2" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="4" r="2.2" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="2.2" stroke="currentColor" stroke-width="1.5"/><path d="M6 7l4-2M6 9l4 2" stroke="currentColor" stroke-width="1.4"/></svg>
+            <span>Worker (Share RAM / GPU)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- DEDICATED VIEW A: WORKER ROLE (High Distance Readability) -->
+      <div id="workerRoleSection" class="hidden">
         <div class="panel">
           <div class="panel-head">
-            <span>ROLE A // SHARE THIS COMPUTER AS A WORKER</span>
+            <span class="hero-card-title">RPC Worker Engine</span>
             <span class="badge" id="workerBadge">STOPPED</span>
           </div>
-          <div class="panel-body">
-            <div style="color:var(--muted);">Run this on helper laptops/PCs to donate free RAM/VRAM to your Coordinator automatically over LAN or Tailscale.</div>
-            <div class="kv-row"><span>LOCAL IP / RPC PORT</span><strong id="localEndpointLabel" class="copyable" title="Click to copy">--</strong></div>
-            <div class="kv-row"><span>WORKER RAM BUDGET</span><strong id="localSafeRamLabel">--</strong></div>
-            <div class="kv-row"><span>HARDWARE BACKEND</span><strong id="localGpuLabel">--</strong></div>
-            <div style="display:flex;gap:8px;margin-top:4px;">
-              <button class="btn btn-invert" id="toggleWorkerBtn" type="button">
-                <svg viewBox="0 0 16 16" width="13" height="13" fill="none"><circle cx="4" cy="8" r="2.2" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="4" r="2.2" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="2.2" stroke="currentColor" stroke-width="1.5"/><path d="M6 7l4-2M6 9l4 2" stroke="currentColor" stroke-width="1.4"/></svg>
-                <span>JOIN MESH AS WORKER</span>
-              </button>
+          <div class="panel-body" style="gap:14px;">
+            <div class="hero-status-line">
+              <span class="status-dot-lg" id="workerHeroDot"></span>
+              <span id="workerHeroTitle">Worker Stopped — Not Sharing Compute</span>
             </div>
-          </div>
-        </div>
+            <div style="font-size:13px;color:var(--muted);" id="workerHeroSub">Click Start RPC Worker below to donate a fixed slice of RAM/VRAM over LAN or Tailscale.</div>
 
-        <!-- Role B: Main Machine (Coordinator) -->
-        <div class="panel">
-          <div class="panel-head">
-            <span>ROLE B // HOST A MODEL ACROSS THE MESH (COORDINATOR)</span>
-            <span class="badge" id="coordBadge">STOPPED</span>
-          </div>
-          <div class="panel-body">
-            <div class="field" style="min-width:0;">
-              <label for="modelSelect">SELECT LOCAL GGUF MODEL (ZERO-COPY IN PLACE)</label>
-              <div style="display:flex;gap:6px;align-items:center;min-width:0;width:100%;">
-                <select id="modelSelect" class="select" style="flex:1;min-width:0;width:100%;overflow:hidden;text-overflow:ellipsis;"></select>
-                <button class="btn btn-sm" id="refreshModelsBtn" type="button" style="flex-shrink:0;" title="Rescan local GGUF folders">
-                  <svg viewBox="0 0 16 16" width="12" height="12" fill="none"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7M13.5 2.5v2.8h-2.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                  <span>RESCAN</span>
-                </button>
+            <div class="metric-tiles-3">
+              <div class="metric-tile">
+                <span class="metric-tile-k">RPC Endpoint (Click to Copy)</span>
+                <span class="metric-tile-v copyable" id="localEndpointLabel">--</span>
               </div>
-              <div id="selectedModelTags" class="model-tags-row"></div>
-            </div>
-
-            <div class="kv-row">
-              <span id="fitStatusLabel">CLUSTER MEMORY FIT</span>
-              <strong id="fitNumbersLabel">-- / -- MB</strong>
-            </div>
-            <div class="bar-track"><div class="bar-fill" id="fitBarFill"></div></div>
-            <div id="allocationsBox" style="display:flex;flex-direction:column;gap:3px;font-size:11px;"></div>
-            <div id="fitHintsBox" style="font-size:11px;color:var(--muted);"></div>
-
-            <div class="coord-actions-stack">
-              <button class="btn btn-invert" id="toggleCoordBtn" type="button" style="width:100%;height:38px;">
-                <svg viewBox="0 0 16 16" width="13" height="13" fill="none"><polygon points="4,2.5 13,8 4,13.5" fill="currentColor"/></svg>
-                <span>START CLUSTER &amp; SERVE</span>
-              </button>
-              <div class="coord-actions-sub">
-                <button class="btn" id="jumpChatBtn" type="button" style="width:100%;">
-                  <svg viewBox="0 0 16 16" width="13" height="13" fill="none"><path d="M2 2.5h12v8.5H6.5L3 14v-3H2z" stroke="currentColor" stroke-width="1.5"/></svg>
-                  <span>OPEN CHAT</span>
-                </button>
-                <button class="btn" id="openLlamaUiBtn" type="button" style="width:100%;">
-                  <svg viewBox="0 0 16 16" width="13" height="13" fill="none"><path d="M9.5 2.5h4v4M13.5 2.5L7.5 8.5M12 9v4H3V4h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                  <span>LLAMA.CPP UI</span>
-                </button>
-                <button class="btn" id="copyApiUrlBtn" type="button" style="width:100%;">
-                  <svg viewBox="0 0 16 16" width="13" height="13" fill="none"><rect x="5" y="5" width="8.5" height="8.5" rx="1" stroke="currentColor" stroke-width="1.4"/><path d="M3 11V3h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-                  <span>COPY API URL</span>
-                </button>
+              <div class="metric-tile">
+                <span class="metric-tile-k">Donated RAM Budget</span>
+                <span class="metric-tile-v" id="localSafeRamLabel">--</span>
+              </div>
+              <div class="metric-tile">
+                <span class="metric-tile-k">Hardware Backend</span>
+                <span class="metric-tile-v" id="localGpuLabel">--</span>
               </div>
             </div>
-            <div style="border-top:1px solid #222;padding-top:8px;margin-top:2px;display:flex;flex-direction:column;gap:6px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                <span style="font-size:10px;color:var(--muted);">RPC TENSOR SPLIT (-ts)</span>
-                <div style="display:flex;gap:4px;flex-wrap:wrap;">
-                  <button class="btn btn-sm" id="tsAutoBtn" type="button">AUTO (RAM)</button>
-                  <button class="btn btn-sm" id="tsEvenBtn" type="button">BALANCED</button>
+
+            <div style="background:#09090b;border:1px solid var(--border);border-radius:5px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                <span style="font-size:12.5px;font-weight:600;color:var(--fg);">Local Max RAM Share</span>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <strong id="workerRamSliderLbl" style="font-family:var(--mono);font-size:13px;color:var(--fg);">-- GB</strong>
+                  <button class="btn btn-sm" id="workerRamSaveBtn" type="button">APPLY CAP</button>
                 </div>
               </div>
-              <div id="tsSlidersBox" style="display:flex;flex-direction:column;gap:5px;"></div>
-              <div style="display:flex;gap:6px;align-items:center;">
-                <input id="tsCustomInput" class="input" style="flex:1;height:24px;font-size:10px;" placeholder="Custom -ts (e.g. 50,50 or blank for auto)" />
-                <button class="btn btn-sm" id="tsApplyBtn" type="button">APPLY</button>
+              <input id="workerRamSlider" type="range" min="20" max="90" step="5" value="70" style="width:100%;accent-color:#f4f4f5;" />
+            </div>
+
+            <button class="btn btn-invert btn-engine-lg" id="toggleWorkerBtn" type="button">
+              <svg viewBox="0 0 16 16" width="15" height="15" fill="none"><polygon points="4,2.5 13,8 4,13.5" fill="currentColor"/></svg>
+              <span>START RPC WORKER</span>
+            </button>
+
+            <div style="border-top:1px solid var(--border);padding-top:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+              <div style="font-size:12.5px;color:var(--muted);" id="workerCoordLinkStatus">Cluster Coordinator: Searching on LAN &amp; Tailscale...</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn btn-sm" id="workerOpenChatBtn" type="button">
+                  <svg viewBox="0 0 16 16" width="12" height="12" fill="none"><path d="M2 2.5h12v8.5H6.5L3 14v-3H2z" stroke="currentColor" stroke-width="1.5"/></svg>
+                  <span>OPEN CHAT</span>
+                </button>
+                <button class="btn btn-sm" id="workerClaimCoordBtn" type="button">MAKE THIS DEVICE COORDINATOR</button>
               </div>
             </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid #222;padding-top:8px;margin-top:2px;">
-              <span style="font-size:10px;color:var(--muted);">ROUTING POLICY</span>
-              <select id="routingModeSel" class="select" style="height:24px;font-size:10px;">
-                <option value="smart">SMART (LOCAL IF FITS, MESH IF LARGE)</option>
-                <option value="always-mesh">FORCE DISTRIBUTED MESH</option>
-                <option value="local-only">LOCAL COORDINATOR ONLY</option>
-              </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- DEDICATED VIEW B: COORDINATOR ROLE (High Distance Readability) -->
+      <div id="coordRoleSection">
+        <div class="grid-2">
+          <!-- Left: Model & Cluster Host -->
+          <div class="panel">
+            <div class="panel-head">
+              <span class="hero-card-title">Coordinator Engine &amp; Model Host</span>
+              <span class="badge" id="coordBadge">STOPPED</span>
+            </div>
+            <div class="panel-body" style="gap:13px;">
+              <div class="hero-status-line">
+                <span class="status-dot-lg" id="coordHeroDot"></span>
+                <span id="coordHeroTitle">Standby — Ready to Host Model</span>
+              </div>
+
+              <div class="field" style="min-width:0;">
+                <label for="modelSelect" style="min-height:auto;font-size:12px;font-weight:600;color:var(--off);">Local GGUF Model (Zero-Copy)</label>
+                <div style="display:flex;gap:6px;align-items:center;min-width:0;width:100%;">
+                  <select id="modelSelect" class="select" style="flex:1;min-width:0;width:100%;height:34px;font-size:13px;overflow:hidden;text-overflow:ellipsis;"></select>
+                  <button class="btn btn-sm" id="refreshModelsBtn" type="button" style="flex-shrink:0;height:34px;" title="Rescan local GGUF folders">
+                    <svg viewBox="0 0 16 16" width="12" height="12" fill="none"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7M13.5 2.5v2.8h-2.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <span>RESCAN</span>
+                  </button>
+                </div>
+                <div id="selectedModelTags" class="model-tags-row"></div>
+              </div>
+
+              <div style="background:#09090b;border:1px solid var(--border);border-radius:5px;padding:11px 13px;display:flex;flex-direction:column;gap:8px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span id="fitStatusLabel" style="font-size:12.5px;font-weight:600;color:var(--fg);">Cluster Memory Fit</span>
+                  <strong id="fitNumbersLabel" style="font-family:var(--mono);font-size:12px;color:var(--fg);">-- / -- GB</strong>
+                </div>
+                <div class="bar-track"><div class="bar-fill" id="fitBarFill"></div></div>
+                <div id="allocationsBox" style="display:flex;flex-direction:column;gap:3px;font-size:11.5px;"></div>
+                <div id="fitHintsBox" style="font-size:11.5px;color:var(--muted);"></div>
+              </div>
+
+              <div class="coord-actions-stack">
+                <button class="btn btn-invert btn-engine-lg" id="toggleCoordBtn" type="button">
+                  <svg viewBox="0 0 16 16" width="15" height="15" fill="none"><polygon points="4,2.5 13,8 4,13.5" fill="currentColor"/></svg>
+                  <span>START CLUSTER &amp; SERVE</span>
+                </button>
+                <div class="coord-actions-sub">
+                  <button class="btn" id="jumpChatBtn" type="button" style="width:100%;">
+                    <svg viewBox="0 0 16 16" width="13" height="13" fill="none"><path d="M2 2.5h12v8.5H6.5L3 14v-3H2z" stroke="currentColor" stroke-width="1.5"/></svg>
+                    <span>OPEN CHAT</span>
+                  </button>
+                  <button class="btn" id="openLlamaUiBtn" type="button" style="width:100%;">
+                    <svg viewBox="0 0 16 16" width="13" height="13" fill="none"><path d="M9.5 2.5h4v4M13.5 2.5L7.5 8.5M12 9v4H3V4h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <span>LLAMA.CPP UI</span>
+                  </button>
+                  <button class="btn" id="copyApiUrlBtn" type="button" style="width:100%;">
+                    <svg viewBox="0 0 16 16" width="13" height="13" fill="none"><rect x="5" y="5" width="8.5" height="8.5" rx="1" stroke="currentColor" stroke-width="1.4"/><path d="M3 11V3h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+                    <span>COPY API URL</span>
+                  </button>
+                </div>
+              </div>
+
+              <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:7px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span style="font-size:12px;font-weight:600;color:var(--off);">Layer / Tensor Split</span>
+                  <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                    <button class="btn btn-sm" id="tsAutoBtn" type="button">AUTO (RAM)</button>
+                    <button class="btn btn-sm" id="tsEvenBtn" type="button">50 / 50 EVEN</button>
+                  </div>
+                </div>
+                <div id="tsSlidersBox" style="display:flex;flex-direction:column;gap:5px;"></div>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <input id="tsCustomInput" class="input" style="flex:1;height:26px;font-size:11px;" placeholder="Custom split weights (e.g. 50,50 or blank for auto)" />
+                  <button class="btn btn-sm" id="tsApplyBtn" type="button">APPLY</button>
+                </div>
+              </div>
+
+              <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--border);padding-top:10px;gap:8px;">
+                <span style="font-size:12px;font-weight:600;color:var(--off);">Routing Mode</span>
+                <select id="routingModeSel" class="select" style="height:28px;font-size:11.5px;">
+                  <option value="smart">Smart (Local if Fits, Mesh if Large)</option>
+                  <option value="always-mesh">Force Distributed Mesh</option>
+                  <option value="local-only">Local Coordinator Only</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Discovered Mesh Workers + LAN Onboarding Depot -->
+          <div style="display:flex;flex-direction:column;gap:14px;min-width:0;">
+            <div class="panel" style="margin-bottom:0;">
+              <div class="panel-head">
+                <span class="hero-card-title" id="workersHeadTitle">Mesh Workers (0)</span>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button class="btn btn-sm" id="scanNowBtn" type="button" title="Scan LAN (Ethernet/Wi-Fi) and Tailscale for LlamaMesh workers">
+                    <svg viewBox="0 0 16 16" width="12" height="12" fill="none"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7M13.5 2.5v2.8h-2.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <svg viewBox="0 0 16 16" width="12" height="12" fill="none" aria-label="LAN"><rect x="2" y="2.5" width="12" height="9" rx="1.5" stroke="currentColor" stroke-width="1.4"/><path d="M5 11.5v2h6v-2M5.5 5.5v2.5M8 5.5v2.5M10.5 5.5v2.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+                    <span>LAN</span>
+                    <span style="opacity:0.45;">+</span>
+                    <svg class="ts-icon" viewBox="0 0 16 16" fill="currentColor" aria-label="Tailscale"><circle cx="3.2" cy="3.2" r="1.5" opacity="0.32"/><circle cx="8" cy="3.2" r="1.5" opacity="0.32"/><circle cx="12.8" cy="3.2" r="1.5" opacity="0.32"/><circle cx="3.2" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="12.8" cy="8" r="1.5"/><circle cx="3.2" cy="12.8" r="1.5" opacity="0.32"/><circle cx="8" cy="12.8" r="1.5"/><circle cx="12.8" cy="12.8" r="1.5" opacity="0.32"/></svg>
+                    <span>TAILSCALE</span>
+                  </button>
+                </div>
+              </div>
+              <div class="panel-body">
+                <div class="nodes-grid" id="workersGrid"></div>
+                <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                  <input id="manualHostInp" class="input" placeholder="Manual Worker IP (e.g. 192.168.1.50)" style="flex:1;min-width:155px;">
+                  <input id="manualPortInp" class="input" placeholder="50052" value="50052" style="width:74px;">
+                  <input id="manualMemInp" class="input" placeholder="RAM MB" value="4096" style="width:88px;">
+                  <label style="font-size:11px;color:var(--muted);display:flex;align-items:center;gap:4px;">
+                    <input type="checkbox" id="manualRawChk"> Raw RPC
+                  </label>
+                  <button class="btn btn-sm" id="addManualWorkerBtn" type="button">+ PIN</button>
+                </div>
+                <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:8px;" id="directCablePanel">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <div style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--off);">
+                      <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-label="Ethernet"><rect x="2" y="2.5" width="12" height="9" rx="1.5" stroke="currentColor" stroke-width="1.4"/><path d="M5 11.5v2h6v-2M5.5 5.5v2.5M8 5.5v2.5M10.5 5.5v2.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+                      <span>Direct Ethernet Cable</span>
+                      <span class="badge" id="directCableBadge" style="min-width:64px;height:20px;">STANDBY</span>
+                    </div>
+                    <div style="display:flex;gap:6px;">
+                      <button class="btn btn-sm" id="directCableCheckBtn" type="button">CHECK CABLE</button>
+                      <button class="btn btn-sm" id="directCableToggleBtn" type="button">GUIDE</button>
+                    </div>
+                  </div>
+                  <div style="font-size:11.5px;color:var(--muted);" id="directCableStatusTxt">Plug an Ethernet cable directly between two laptops (no router needed). Both auto-assign 169.254.x.y and prioritize Gigabit RPC over Wi-Fi.</div>
+                  <div id="directCableGuideBody" class="hidden" style="background:#09090b;border:1px solid var(--border);border-radius:4px;padding:10px;display:flex;flex-direction:column;gap:7px;font-size:11px;">
+                    <div style="color:var(--off);font-weight:600;">Zero-Router Direct Wiring (RFC 3927 Auto-IP + Cable-First Priority)</div>
+                    <div style="color:var(--muted);">1. Connect an RJ45 (or USB-C to Gigabit Ethernet) cable directly between both PCs while keeping Wi-Fi connected for internet.</div>
+                    <div style="color:var(--muted);">2. Both OSes auto-assign link-local 169.254.x.y/16 addresses within ~10s; LlamaMesh broadcasts directly on that NIC and auto-promotes RPC traffic to the wire.</div>
+                    <div id="directCableDiagBox" style="font-family:var(--mono);font-size:10.5px;color:var(--off);">Click CHECK CABLE to inspect wired NICs and link-local ARP neighbors.</div>
+                    <div style="color:var(--muted);margin-top:2px;">Optional static-IP fallback (if a NIC disables Auto-IP):</div>
+                    <div class="cmd-box" id="directCableStaticCmds" style="font-size:10px;">Windows PC A: netsh interface ip set address name="Ethernet" static 10.77.0.1 255.255.255.0
+macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.255.255.0</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- LAN Binary Sharing Depot (Offline Onboarding) -->
+            <div class="panel" style="margin-bottom:0;">
+              <div class="panel-head">
+                <span class="hero-card-title">LAN Binary Sharing Depot</span>
+                <a class="btn btn-sm" id="openDepotPortalLink" href="/depot" target="_blank" rel="noopener">
+                  <svg viewBox="0 0 16 16" width="12" height="12" fill="none"><path d="M9.5 2.5h4v4M13.5 2.5L7.5 8.5M12 9v4H3V4h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span>OPEN /DEPOT</span>
+                </a>
+              </div>
+              <div class="panel-body">
+                <div style="font-size:12px;color:var(--muted);">Zero-internet LAN installer depot for adding Windows, macOS, and Linux peers in 1 command.</div>
+                <div class="kv-row"><span>Cached Archives</span><strong id="depotSummaryLabel">--</strong></div>
+                <div class="kv-row"><span>Portal URL</span><strong id="depotPortalUrlLabel" class="copyable">--</strong></div>
+                <div class="cmd-box" id="depotOneLinersBox">irm http://127.0.0.1:50050/depot/install.ps1 | iex</div>
+              </div>
             </div>
           </div>
         </div>
-      </div>
 
-      <!-- Discovered Workers -->
-      <div class="panel">
-        <div class="panel-head">
-          <span id="workersHeadTitle">DISCOVERED MESH WORKERS (0)</span>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button class="btn btn-sm" id="scanNowBtn" type="button" title="Scan LAN (Ethernet/Wi-Fi) and Tailscale for LlamaMesh workers">
-              <svg viewBox="0 0 16 16" width="12" height="12" fill="none"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7M13.5 2.5v2.8h-2.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              <svg viewBox="0 0 16 16" width="12" height="12" fill="none" aria-label="LAN"><rect x="2" y="2.5" width="12" height="9" rx="1.5" stroke="currentColor" stroke-width="1.4"/><path d="M5 11.5v2h6v-2M5.5 5.5v2.5M8 5.5v2.5M10.5 5.5v2.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
-              <span>LAN</span>
-              <span style="opacity:0.45;">+</span>
-              <svg class="ts-icon" viewBox="0 0 16 16" fill="currentColor" aria-label="Tailscale"><circle cx="3.2" cy="3.2" r="1.5" opacity="0.32"/><circle cx="8" cy="3.2" r="1.5" opacity="0.32"/><circle cx="12.8" cy="3.2" r="1.5" opacity="0.32"/><circle cx="3.2" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="12.8" cy="8" r="1.5"/><circle cx="3.2" cy="12.8" r="1.5" opacity="0.32"/><circle cx="8" cy="12.8" r="1.5"/><circle cx="12.8" cy="12.8" r="1.5" opacity="0.32"/></svg>
-              <span>TAILSCALE</span>
-            </button>
+        <!-- Transparent Orchestration Command Preview (collapsed by default) -->
+        <div class="panel">
+          <div class="panel-head">
+            <span>RESOLVED LLAMA-SERVER COMMAND</span>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-sm" id="toggleCmdBtn" type="button">SHOW CMD</button>
+              <button class="btn btn-sm" id="copyCmdBtn" type="button"><svg viewBox="0 0 16 16" width="12" height="12" fill="none"><rect x="5" y="5" width="8.5" height="8.5" rx="1" stroke="currentColor" stroke-width="1.4"/><path d="M3 11V3h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span>COPY CMD</span></button>
+            </div>
           </div>
-        </div>
-        <div class="panel-body">
-          <div class="nodes-grid" id="workersGrid"></div>
-          <div style="border-top:1px solid #222;padding-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <span style="font-size:10px;color:var(--muted);">ADD MANUAL IP / LLAMANX SWITCH:</span>
-            <input id="manualHostInp" class="input" placeholder="192.168.1.50" style="width:150px;">
-            <input id="manualPortInp" class="input" placeholder="50052" value="50052" style="width:80px;">
-            <input id="manualMemInp" class="input" placeholder="RAM MB (4096)" value="4096" style="width:110px;">
-            <label style="font-size:10px;color:var(--muted);display:flex;align-items:center;gap:4px;">
-              <input type="checkbox" id="manualRawChk"> Raw RPC only
-            </label>
-            <button class="btn btn-sm" id="addManualWorkerBtn" type="button">+ PIN WORKER</button>
+          <div class="panel-body hidden" id="resolvedCmdBody">
+            <div class="cmd-box" id="resolvedCmdBox">llama-server ...</div>
           </div>
-        </div>
-      </div>
-
-      <!-- LAN Binary Sharing Depot (Offline Onboarding) -->
-      <div class="panel">
-        <div class="panel-head">
-          <span>LAN BINARY SHARING DEPOT // OFFLINE CROSS-OS PEER ONBOARDING</span>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <a class="btn btn-sm" id="openDepotPortalLink" href="/depot" target="_blank" rel="noopener">
-              <svg viewBox="0 0 16 16" width="12" height="12" fill="none"><path d="M9.5 2.5h4v4M13.5 2.5L7.5 8.5M12 9v4H3V4h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              <span>OPEN /DEPOT</span>
-            </a>
-          </div>
-        </div>
-        <div class="panel-body">
-          <div style="color:var(--muted);">Pre-cache Windows, macOS, and Linux binaries (both LlamaMesh + official llama.cpp CPU/Vulkan/Metal engines) so helper machines on an offline Ethernet switch or air-gapped Wi-Fi can install &amp; join straight from this computer over LAN with zero internet.</div>
-          <div class="kv-row"><span>DEPOT CACHE STATUS</span><strong id="depotSummaryLabel">--</strong></div>
-          <div class="kv-row"><span>LAN ONBOARDING PORTAL</span><strong id="depotPortalUrlLabel">--</strong></div>
-          <div class="cmd-box" id="depotOneLinersBox">irm http://127.0.0.1:50050/depot/install.ps1 | iex</div>
-        </div>
-      </div>
-
-      <!-- Transparent Orchestration Command Preview (collapsed by default) -->
-      <div class="panel">
-        <div class="panel-head">
-          <span>TRANSPARENT ORCHESTRATION // RESOLVED LLAMA-SERVER COMMAND</span>
-          <div style="display:flex;gap:6px;">
-            <button class="btn btn-sm" id="toggleCmdBtn" type="button">SHOW CMD</button>
-            <button class="btn btn-sm" id="copyCmdBtn" type="button">COPY CMD</button>
-          </div>
-        </div>
-        <div class="panel-body hidden" id="resolvedCmdBody">
-          <div class="cmd-box" id="resolvedCmdBox">llama-server ...</div>
         </div>
       </div>
     </section>
@@ -1070,7 +1344,7 @@
           <div class="chat-box" id="chatMessages" style="min-height:380px;max-height:54vh;">
             <div class="msg" id="chatEmptyState">
               <div class="msg-role">READY</div>
-              <div>Start the Coordinator on the Cluster tab, then ask anything below — or click <strong>OPEN LLAMA.CPP WEBUI &gt;</strong> for llama.cpp's native interface.</div>
+              <div>Start the Coordinator on the Cluster tab, then ask anything below — tokens stream live across your mesh.</div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
                 <button class="btn btn-sm chat-chip" type="button" data-q="Explain how tensor splitting works across two laptops in 3 bullet points.">Explain tensor splitting</button>
                 <button class="btn btn-sm chat-chip" type="button" data-q="Write a clean Python one-liner to check free RAM on Linux and macOS.">Python RAM one-liner</button>
@@ -1080,6 +1354,10 @@
           </div>
           <div style="display:flex;gap:8px;align-items:flex-end;">
             <textarea id="chatInput" class="textarea" rows="2" disabled style="flex:1;min-height:44px;max-height:140px;resize:vertical;padding:8px 10px;" placeholder="Start a model on the Cluster tab to chat..."></textarea>
+            <button class="btn btn-invert hidden" id="chatStopBtn" style="height:44px;min-width:86px;" type="button" title="Stop generation">
+              <svg viewBox="0 0 16 16" width="13" height="13" fill="none"><rect x="3.5" y="3.5" width="9" height="9" fill="currentColor"/></svg>
+              <span>STOP</span>
+            </button>
             <button class="btn btn-invert" id="chatSendBtn" disabled style="height:44px;min-width:52px;" type="button" title="Send message">
               <svg viewBox="0 0 16 16" width="16" height="16" fill="none"><path d="M14 2L2 7l4.5 2L14 2zM6.5 9L8.5 14l5.5-12" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
             </button>
@@ -1110,6 +1388,15 @@
           </div>
         </div>
         <div class="panel-body">
+          <div class="portable-strip" id="portablePathsStrip">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+              <span style="font-size:13px;font-weight:700;color:var(--fg);">Portable &amp; Active Storage Paths</span>
+              <button class="btn btn-sm" id="togglePortableModeBtn" type="button">PORTABLE NEXT-TO-EXE: OFF</button>
+            </div>
+            <div class="kv-row"><span>Active Data Root</span><strong id="portRootLbl" class="copyable">--</strong></div>
+            <div class="kv-row"><span>Resolved Models Folder</span><strong id="portModelsLbl" class="copyable">--</strong></div>
+            <div class="kv-row"><span>Resolved Engine Binaries Folder</span><strong id="portBinsLbl" class="copyable">--</strong></div>
+          </div>
           <datalist id="ctxPresets">
             <option value="0">0 (Model Native Max)</option>
             <option value="2048"></option><option value="4096"></option><option value="8192"></option>
@@ -1195,11 +1482,23 @@
     <section id="tab-logs" class="hidden">
       <div class="grid-2">
         <div class="panel">
-          <div class="panel-head"><span>COORDINATOR LOGS (LLAMA-SERVER)</span></div>
+          <div class="panel-head">
+            <span>COORDINATOR LOGS (LLAMA-SERVER)</span>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-sm" id="copyCoordLogsBtn" type="button"><svg viewBox="0 0 16 16" width="12" height="12" fill="none"><rect x="5" y="5" width="8.5" height="8.5" rx="1" stroke="currentColor" stroke-width="1.4"/><path d="M3 11V3h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span>COPY</span></button>
+              <button class="btn btn-sm" id="clearCoordLogsBtn" type="button">CLEAR</button>
+            </div>
+          </div>
           <div class="panel-body"><div class="log-box" id="coordLogBox"></div></div>
         </div>
         <div class="panel">
-          <div class="panel-head"><span>WORKER LOGS (RPC-SERVER)</span></div>
+          <div class="panel-head">
+            <span>WORKER LOGS (RPC-SERVER)</span>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-sm" id="copyWorkerLogsBtn" type="button"><svg viewBox="0 0 16 16" width="12" height="12" fill="none"><rect x="5" y="5" width="8.5" height="8.5" rx="1" stroke="currentColor" stroke-width="1.4"/><path d="M3 11V3h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span>COPY</span></button>
+              <button class="btn btn-sm" id="clearWorkerLogsBtn" type="button">CLEAR</button>
+            </div>
+          </div>
           <div class="panel-body"><div class="log-box" id="workerLogBox"></div></div>
         </div>
       </div>
@@ -1341,6 +1640,62 @@
 
   <script>
     const CLOSE_ICON_SVG = '<svg viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+    const COPY_ICON_SVG = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" aria-hidden="true"><rect x="5" y="5" width="8.5" height="8.5" rx="1" stroke="currentColor" stroke-width="1.4"/><path d="M3 11V3h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+    const CHECK_ICON_SVG = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const DL_ICON_SVG = '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" aria-hidden="true"><path d="M8 2.5v7.5m0 0l-3-3m3 3l3-3M2.5 12.5h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const LIKE_ICON_SVG = '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" aria-hidden="true"><path d="M8 13.4s-5.2-3.3-5.2-6.8A3.1 3.1 0 0 1 8 4.4a3.1 3.1 0 0 1 5.2 2.2c0 3.5-5.2 6.8-5.2 6.8z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+    const HUB_CAP_ICONS = {
+      VISION: '<svg viewBox="0 0 16 16" width="11" height="11" fill="none"><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8s-2.5 4.5-6.5 4.5S1.5 8 1.5 8z" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2" stroke="currentColor" stroke-width="1.4"/></svg>',
+      TOOLS: '<svg viewBox="0 0 16 16" width="11" height="11" fill="none"><path d="M10.5 2.5a3 3 0 0 0-3.3 4.2L2.5 11.4 4.6 13.5l4.7-4.7a3 3 0 0 0 4.2-3.3l-1.8 1.8-1.5-1.5 1.8-1.8z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
+      REASONING: '<svg viewBox="0 0 16 16" width="11" height="11" fill="none"><path d="M8 1.5l1.6 4.2 4.4.3-3.4 2.8 1 4.2L8 10.7 4.4 13l1-4.2L2 6l4.4-.3z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
+      CODING: '<svg viewBox="0 0 16 16" width="11" height="11" fill="none"><path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5M9 3L7 13" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      MOE: '<svg viewBox="0 0 16 16" width="11" height="11" fill="none"><path d="M8 2L14 5.2 8 8.4 2 5.2zM2 8.2L8 11.4l6-3.2M2 11.2L8 14.4l6-3.2" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>'
+    };
+    function fmtCompactNum(n) {
+      const v = Number(n || 0);
+      if (v >= 1000000) return (v / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+      if (v >= 1000) return (v / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+      if (v > 100) return (v / 1000).toFixed(1) + 'K';
+      return String(v);
+    }
+    function renderHubCapTags(caps) {
+      return (caps || []).map(c => {
+        const key = String(c || '').toUpperCase();
+        const ico = HUB_CAP_ICONS[key] || '';
+        return `<span class="hub-cap-tag">${ico}<span>${esc(c)}</span></span>`;
+      }).join('');
+    }
+    function flashCopyButton(btn, text, copiedText) {
+      const clean = String(text || '').trim();
+      if (clean && clean !== '--' && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(clean).catch(() => {});
+      }
+      if (!btn) return;
+      if (!btn.dataset.origHtml) {
+        btn.dataset.origHtml = btn.innerHTML;
+      }
+      const origHtml = btn.dataset.origHtml;
+      const doneHtml = `${CHECK_ICON_SVG}<span>${esc(copiedText || 'COPIED')}</span>`;
+      if (!btn.dataset.lockedW) {
+        const w1 = btn.getBoundingClientRect().width;
+        btn.innerHTML = doneHtml;
+        const w2 = btn.getBoundingClientRect().width;
+        const maxW = Math.ceil(Math.max(w1, w2));
+        if (maxW > 0) {
+          btn.style.minWidth = maxW + 'px';
+          btn.dataset.lockedW = String(maxW);
+        }
+      }
+      btn.innerHTML = doneHtml;
+      clearTimeout(btn.__copyTimer);
+      btn.__copyTimer = setTimeout(() => {
+        btn.innerHTML = origHtml;
+      }, 1600);
+    }
+    window.flashCopyButton = flashCopyButton;
+    const OC_SPINNER_HTML = '<span class="oc-spinner" aria-hidden="true"></span>';
+    const OC_SPINNER_SM = '<span class="oc-spinner" style="--spinner-size:12px;" aria-hidden="true"></span>';
+    const ETHERNET_ICON_SVG = '<svg class="ts-icon" viewBox="0 0 16 16" fill="none" aria-label="Direct Ethernet" title="Direct Ethernet"><rect x="2" y="2.5" width="12" height="9" rx="1.5" stroke="currentColor" stroke-width="1.4"/><path d="M5 11.5v2h6v-2M5.5 5.5v2.5M8 5.5v2.5M10.5 5.5v2.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
     const TAILSCALE_ICON_SVG = '<svg class="ts-icon" viewBox="0 0 16 16" fill="currentColor" aria-label="Tailscale" title="Tailscale"><circle cx="3.2" cy="3.2" r="1.5" opacity="0.32"/><circle cx="8" cy="3.2" r="1.5" opacity="0.32"/><circle cx="12.8" cy="3.2" r="1.5" opacity="0.32"/><circle cx="3.2" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="12.8" cy="8" r="1.5"/><circle cx="3.2" cy="12.8" r="1.5" opacity="0.32"/><circle cx="8" cy="12.8" r="1.5"/><circle cx="12.8" cy="12.8" r="1.5" opacity="0.32"/></svg>';
 
     let state = null;
@@ -1433,42 +1788,101 @@
       } catch (e) {}
     }
 
+    let workerTransitionBusy = false;
+    let chatStreaming = false;
+    let chatAbortCtrl = null;
+
+    function fmtGbFromMb(mb) {
+      return ((mb || 0) / 1024).toFixed(1) + ' GB';
+    }
+
     function renderState() {
       if (!state) return;
       const loc = state.localNode;
       const bins = state.binaries;
       const plan = state.plan;
       const dl = state.download;
+      const workers = state.workers || [];
+      const clusterCoord = state.clusterCoordinator || null;
+      const activePort = state.activeCoordinatorPort || (state.settings && state.settings.coordinatorPort) || 8080;
+      const localRole = ((state.settings && state.settings.nodeRole) || 'coordinator').toLowerCase() === 'worker' ? 'worker' : 'coordinator';
 
       const shortVer = (bins.versionTag || '').split(' ')[0] || 'no-engine';
       const topLbl = document.getElementById('topNodeLabel');
+      const ethTopHtml = loc.directEthernetIp ? ` • <span class="ts-pill" title="Direct Ethernet Cable IP: ${esc(loc.directEthernetIp)}">${ETHERNET_ICON_SVG}<span>${esc(loc.directEthernetIp)}</span></span>` : '';
       const tsTopHtml = loc.tailscaleIp ? ` • <span class="ts-pill" title="Tailscale IP: ${esc(loc.tailscaleIp)}">${TAILSCALE_ICON_SVG}<span>${esc(loc.tailscaleIp)}</span></span>` : '';
-      topLbl.innerHTML = `// ${esc(loc.nodeName)} • ${esc(loc.primaryIp)}${tsTopHtml} • ${esc(shortVer)}`;
-      topLbl.title = `Node: ${loc.nodeName} | IP: ${loc.primaryIp}${loc.tailscaleIp ? ' | Tailscale: ' + loc.tailscaleIp : ''} | Platform: ${loc.platformTag} | Engine: ${bins.versionTag}`;
+      topLbl.innerHTML = `// ${esc(loc.nodeName)} • ${esc(loc.primaryIp)}${ethTopHtml}${tsTopHtml} • ${esc(shortVer)}`;
+      topLbl.title = `Node: ${loc.nodeName} | Role: ${localRole.toUpperCase()} | IP: ${loc.primaryIp}${loc.directEthernetIp ? ' | Direct Eth: ' + loc.directEthernetIp : ''}${loc.tailscaleIp ? ' | Tailscale: ' + loc.tailscaleIp : ''} | Platform: ${loc.platformTag} | Engine: ${bins.versionTag}`;
+
+      const dcBadge = document.getElementById('directCableBadge');
+      const dcTxt = document.getElementById('directCableStatusTxt');
+      const directPeerCount = workers.filter(w => w.linkType === 'direct-ethernet').length;
+      if (dcBadge && dcTxt) {
+        if (directPeerCount > 0) {
+          dcBadge.textContent = `${directPeerCount} DIRECT`;
+          dcBadge.className = 'badge badge-on';
+          dcTxt.textContent = `Direct Ethernet cable active (${loc.directEthernetIp || 'wired'}): ${directPeerCount} peer(s) prioritized over Wi-Fi/Tailscale.`;
+        } else if (loc.directEthernetIp) {
+          dcBadge.textContent = 'LINK UP';
+          dcBadge.className = 'badge badge-on';
+          dcTxt.textContent = `Direct Ethernet IP detected (${loc.directEthernetIp}). Waiting for peer on the other end of the cable — click CHECK CABLE to probe ARP neighbors.`;
+        } else {
+          dcBadge.textContent = 'STANDBY';
+          dcBadge.className = 'badge';
+          dcTxt.textContent = 'Plug an Ethernet cable directly between two laptops (no router needed). Both auto-assign 169.254.x.y and prioritize Gigabit RPC over Wi-Fi.';
+        }
+      }
+
+      // Role Switcher & Role-Dedicated Panels
+      const pickCoord = document.getElementById('pickRoleCoordBtn');
+      const pickWorker = document.getElementById('pickRoleWorkerBtn');
+      const coordSec = document.getElementById('coordRoleSection');
+      const workerSec = document.getElementById('workerRoleSection');
+      if (pickCoord) pickCoord.classList.toggle('active', localRole === 'coordinator');
+      if (pickWorker) pickWorker.classList.toggle('active', localRole === 'worker');
+      if (coordSec) coordSec.classList.toggle('hidden', localRole !== 'coordinator');
+      if (workerSec) workerSec.classList.toggle('hidden', localRole !== 'worker');
+      const roleHead = document.getElementById('thisDeviceRoleHeading');
+      const roleSub = document.getElementById('thisDeviceRoleSub');
+      if (roleHead) {
+        roleHead.textContent = `${loc.nodeName} — ${localRole === 'worker' ? 'RPC Worker Mode' : 'Coordinator Mode'}`;
+      }
+      if (roleSub) {
+        const pRoot = (state.portable && state.portable.activeRoot) || '';
+        roleSub.textContent = localRole === 'worker'
+          ? `Donating local compute on :${loc.rpcPort}${pRoot ? ' • Data root: ' + pRoot : ''}`
+          : `Hosting local GGUF models & OpenAI API on :${activePort}${pRoot ? ' • Data root: ' + pRoot : ''}`;
+      }
+
+      // Chat enablement (works on Coordinator AND on Worker when remote Coordinator is serving!)
+      const remoteServing = !!(clusterCoord && clusterCoord.nodeId !== loc.nodeId && clusterCoord.coordinatorRunning);
+      const chatBackendReady = !!(state.coordinatorRunning || remoteServing);
       const chatMBadge = document.getElementById('chatModelBadge');
       if (chatMBadge) {
-        chatMBadge.textContent = state.selectedModel ? state.selectedModel.fileName : 'NO MODEL';
-        chatMBadge.className = 'badge' + (state.coordinatorRunning ? ' badge-on' : '');
+        const activeMName = state.coordinatorRunning
+          ? (state.selectedModel ? state.selectedModel.fileName : 'SERVING')
+          : (remoteServing ? (clusterCoord.activeModelName || `${clusterCoord.nodeName} MODEL`) : (state.selectedModel ? state.selectedModel.fileName : 'NO MODEL'));
+        chatMBadge.textContent = activeMName;
+        chatMBadge.className = 'badge' + (chatBackendReady ? ' badge-on' : '');
       }
       const chatInp = document.getElementById('chatInput');
       const chatBtn = document.getElementById('chatSendBtn');
-      const servingNow = !!state.coordinatorRunning;
-      if (chatInp) {
-        chatInp.disabled = !servingNow;
-        chatInp.placeholder = servingNow
-          ? 'Message your local cluster... (Enter to send, Shift+Enter for new line)'
+      if (chatInp && !chatStreaming) {
+        chatInp.disabled = !chatBackendReady;
+        chatInp.placeholder = chatBackendReady
+          ? (remoteServing ? `Message ${clusterCoord.nodeName} across mesh... (Enter to send)` : 'Message your local cluster... (Enter to send, Shift+Enter for new line)')
           : 'Start a model on the Cluster tab to chat...';
       }
-      if (chatBtn) chatBtn.disabled = !servingNow;
-      document.querySelectorAll('.chat-chip').forEach(ch => { ch.disabled = !servingNow; });
+      if (chatBtn && !chatStreaming) chatBtn.disabled = !chatBackendReady;
+      document.querySelectorAll('.chat-chip').forEach(ch => { ch.disabled = !chatBackendReady || chatStreaming; });
 
-      // Missing binaries banner (only when llama.cpp engine is missing, never for GGUF model downloads)
+      // Missing binaries banner
       const needBins = !bins.rpcServerPath && !bins.llamaServerPath;
       const banner = document.getElementById('missingBinBanner');
       banner.classList.toggle('hidden', !needBins);
       const dlTitle = document.getElementById('dlBannerTitle');
       if (dl.active) {
-        if (dlTitle) dlTitle.textContent = needBins ? 'STEP 1 // INSTALLING LLAMA.CPP ENGINE BINARIES' : 'ACTIVE TRANSFER // DOWNLOADING / PRELOADING BINARIES';
+        if (dlTitle) dlTitle.textContent = needBins ? 'STEP 1 // INSTALLING LLAMA.CPP ENGINE BINARIES' : 'INSTALLING LLAMA.CPP ENGINE BINARIES';
         document.getElementById('dlBadge').textContent = dl.progress + '%';
         document.getElementById('dlStatusText').textContent = dl.stage + ' (' + dl.progress + '%)';
         document.getElementById('dlBarWrap').classList.remove('hidden');
@@ -1481,39 +1895,124 @@
         document.getElementById('dlBarWrap').classList.add('hidden');
       }
       document.getElementById('routingModeSel').value = state.settings.routingMode || 'smart';
-      const joinEl = document.getElementById('joinOneLiner');
-      if (joinEl) {
-        joinEl.textContent = state.settings.authPin
-          ? `llamamesh join --pin "${state.settings.authPin}"`
-          : 'llamamesh join';
+
+      const iconPause = '<svg viewBox="0 0 16 16" width="15" height="15" fill="none"><rect x="3.5" y="2.5" width="3" height="11" fill="currentColor"/><rect x="9.5" y="2.5" width="3" height="11" fill="currentColor"/></svg>';
+      const iconPlay = '<svg viewBox="0 0 16 16" width="15" height="15" fill="none"><polygon points="4,2.5 13,8 4,13.5" fill="currentColor"/></svg>';
+
+      // Worker Role Panel (high readability)
+      const wBadge = document.getElementById('workerBadge');
+      const wDot = document.getElementById('workerHeroDot');
+      const wHero = document.getElementById('workerHeroTitle');
+      const wSub = document.getElementById('workerHeroSub');
+      const wCoordLink = document.getElementById('workerCoordLinkStatus');
+      const wOnline = !!(state.workerRunning && loc.rpcPortReachable);
+      const wStarting = !!(state.workerInstalling || (state.workerRunning && !loc.rpcPortReachable));
+
+      const remoteCoordPeer = (clusterCoord && clusterCoord.nodeId !== loc.nodeId) ? clusterCoord : null;
+      let myAssignedSlice = null;
+      if (remoteCoordPeer && Array.isArray(remoteCoordPeer.activeAllocations)) {
+        const myEp1 = `${loc.primaryIp}:${loc.rpcPort}`;
+        const myEp2 = loc.tailscaleIp ? `${loc.tailscaleIp}:${loc.rpcPort}` : '';
+        myAssignedSlice = remoteCoordPeer.activeAllocations.find(a => a.endpoint === myEp1 || (myEp2 && a.endpoint === myEp2)) || null;
       }
 
-      // Worker panel
-      const wBadge = document.getElementById('workerBadge');
-      wBadge.textContent = state.workerRunning ? 'ACTIVE' : 'STOPPED';
-      wBadge.className = 'badge ' + (state.workerRunning ? 'badge-on' : '');
+      if (wOnline) {
+        wBadge.textContent = `ONLINE :${loc.rpcPort}`;
+        wBadge.className = 'badge badge-on';
+        if (wDot) wDot.className = 'status-dot-lg on';
+        if (remoteCoordPeer && remoteCoordPeer.coordinatorRunning && myAssignedSlice) {
+          wHero.textContent = `Worker Active — Computing ${myAssignedSlice.splitPercent}% Slice (${fmtGbFromMb(myAssignedSlice.contributedMb)})`;
+          wSub.textContent = `Actively serving ${(remoteCoordPeer.activeModelName || 'model').replace(/\.gguf$/i, '')} for Coordinator ${remoteCoordPeer.nodeName} (${remoteCoordPeer.primaryIp}).`;
+        } else if (remoteCoordPeer) {
+          wHero.textContent = `Worker Ready — Paired with ${remoteCoordPeer.nodeName}`;
+          wSub.textContent = `Sharing ${fmtGbFromMb(loc.safeRpcMemoryMb)} (${loc.gpuSummary}) on ${loc.primaryIp}:${loc.rpcPort}. Ready whenever ${remoteCoordPeer.nodeName} starts a model.`;
+        } else {
+          wHero.textContent = `Worker Listening on :${loc.rpcPort} — Waiting for Coordinator`;
+          wSub.textContent = `Broadcasting ${fmtGbFromMb(loc.safeRpcMemoryMb)} (${loc.gpuSummary}) across LAN & Tailscale.`;
+        }
+      } else if (wStarting) {
+        wBadge.innerHTML = `${OC_SPINNER_SM}<span>${state.workerInstalling ? 'INSTALLING ' + (dl.progress || 0) + '%' : 'STARTING...'}</span>`;
+        wBadge.className = 'badge badge-warn';
+        if (wDot) wDot.className = 'status-dot-lg warn';
+        wHero.innerHTML = `${OC_SPINNER_HTML}<span>${state.workerInstalling
+          ? `Installing llama.cpp Engine (${dl.progress || 0}%)...`
+          : `Starting rpc-server on :${loc.rpcPort}...`}</span>`;
+        wSub.textContent = state.workerInstalling
+          ? 'Worker will launch automatically as soon as engine extraction completes.'
+          : 'Verifying local TCP RPC listener...';
+      } else {
+        wBadge.textContent = 'STOPPED';
+        wBadge.className = 'badge';
+        if (wDot) wDot.className = 'status-dot-lg';
+        wHero.textContent = 'Worker Stopped — Port :' + loc.rpcPort + ' Closed';
+        wSub.textContent = 'Adjust your local RAM cap if needed, then click Start RPC Worker to donate compute.';
+      }
+
+      if (wCoordLink) {
+        if (remoteCoordPeer) {
+          const stBit = remoteCoordPeer.coordinatorRunning
+            ? `Serving ${(remoteCoordPeer.activeModelName || 'model').replace(/\.gguf$/i, '')} on :${remoteCoordPeer.coordinatorPort || 8080}`
+            : 'Standby';
+          const slBit = myAssignedSlice ? ` • Assigned Slice: ${fmtGbFromMb(myAssignedSlice.contributedMb)} (${myAssignedSlice.splitPercent}%)` : '';
+          wCoordLink.textContent = `Cluster Coordinator: ${remoteCoordPeer.nodeName} (${remoteCoordPeer.primaryIp}) — ${stBit}${slBit}`;
+        } else {
+          wCoordLink.textContent = 'Cluster Coordinator: None detected on LAN / Tailscale yet.';
+        }
+      }
+
       document.getElementById('localEndpointLabel').textContent = `${loc.primaryIp}:${loc.rpcPort}`;
-      const memMode = state.settings.unrestrictedMemory
-        ? `UNRESTRICTED (${loc.totalRamMb} MB total)`
-        : `${loc.safeRpcMemoryMb} MB (${loc.availableRamMb} MB free / ${loc.totalRamMb} MB total)`;
-      document.getElementById('localSafeRamLabel').textContent = memMode;
+      document.getElementById('localSafeRamLabel').textContent = state.settings.unrestrictedMemory
+        ? `Uncapped (${fmtGbFromMb(loc.totalRamMb)})`
+        : `${fmtGbFromMb(loc.safeRpcMemoryMb)} (${loc.safeRpcMemoryMb} MB)`;
       document.getElementById('localGpuLabel').textContent = loc.gpuSummary;
-      const iconPause = '<svg viewBox="0 0 16 16" width="13" height="13" fill="none"><rect x="3.5" y="2.5" width="3" height="11" fill="currentColor"/><rect x="9.5" y="2.5" width="3" height="11" fill="currentColor"/></svg>';
-      const iconPlay = '<svg viewBox="0 0 16 16" width="13" height="13" fill="none"><polygon points="4,2.5 13,8 4,13.5" fill="currentColor"/></svg>';
-      const iconNode = '<svg viewBox="0 0 16 16" width="13" height="13" fill="none"><circle cx="4" cy="8" r="2.2" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="4" r="2.2" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="2.2" stroke="currentColor" stroke-width="1.5"/><path d="M6 7l4-2M6 9l4 2" stroke="currentColor" stroke-width="1.4"/></svg>';
-      document.getElementById('toggleWorkerBtn').innerHTML = state.workerRunning
-        ? `${iconPause}<span>STOP WORKER</span>`
-        : `${iconNode}<span>JOIN MESH AS WORKER</span>`;
 
-      // Coordinator panel
+      const wRamSl = document.getElementById('workerRamSlider');
+      const wRamLbl = document.getElementById('workerRamSliderLbl');
+      if (wRamSl && wRamLbl && document.activeElement !== wRamSl && wRamSl.dataset.dirty !== '1') {
+        const curPct = state.settings.workerMaxMemoryMb > 0 && loc.totalRamMb > 0
+          ? Math.round((state.settings.workerMaxMemoryMb * 100) / loc.totalRamMb / 5) * 5
+          : Math.round((state.settings.workerShareRatio || 0.70) * 100 / 5) * 5;
+        const clampedPct = Math.max(20, Math.min(90, curPct || 70));
+        wRamSl.value = String(clampedPct);
+        wRamLbl.textContent = `${clampedPct}% (${fmtGbFromMb(loc.safeRpcMemoryMb)})`;
+      }
+
+      const wBtn = document.getElementById('toggleWorkerBtn');
+      if (wBtn && !workerTransitionBusy) {
+        wBtn.disabled = false;
+        wBtn.innerHTML = state.workerRunning || state.workerInstalling
+          ? `${iconPause}<span>STOP RPC WORKER</span>`
+          : `${iconPlay}<span>START RPC WORKER</span>`;
+      }
+
+      // Coordinator Role Panel (high readability)
       const cBadge = document.getElementById('coordBadge');
-      cBadge.textContent = state.coordinatorRunning ? (state.coordinatorHealthy ? 'SERVING :' + state.settings.coordinatorPort : 'LOADING...') : 'STOPPED';
-      cBadge.className = 'badge ' + (state.coordinatorRunning ? 'badge-on' : '');
-      document.getElementById('toggleCoordBtn').innerHTML = state.coordinatorRunning
-        ? `${iconPause}<span>STOP COORDINATOR</span>`
-        : `${iconPlay}<span>START CLUSTER &amp; SERVE</span>`;
+      const cDot = document.getElementById('coordHeroDot');
+      const cHero = document.getElementById('coordHeroTitle');
+      const cleanSelModel = state.selectedModel ? (state.selectedModel.fileName || '').replace(/\.gguf$/i, '') : 'No Model Selected';
+      if (state.coordinatorRunning) {
+        cBadge.innerHTML = state.coordinatorHealthy ? `SERVING :${activePort}` : `${OC_SPINNER_SM}<span>LOADING :${activePort}</span>`;
+        cBadge.className = 'badge ' + (state.coordinatorHealthy ? 'badge-on' : 'badge-warn');
+        if (cDot) cDot.className = 'status-dot-lg ' + (state.coordinatorHealthy ? 'on' : 'warn');
+        if (cHero) cHero.innerHTML = state.coordinatorHealthy
+          ? esc(`Serving ${truncTxt(cleanSelModel, 34)} on :${activePort}`)
+          : `${OC_SPINNER_HTML}<span>${esc(`Loading ${truncTxt(cleanSelModel, 32)} into Mesh...`)}</span>`;
+      } else {
+        cBadge.textContent = 'STOPPED';
+        cBadge.className = 'badge';
+        if (cDot) cDot.className = 'status-dot-lg';
+        if (cHero) cHero.textContent = state.selectedModel
+          ? `Ready to Host — ${truncTxt(cleanSelModel, 36)}`
+          : 'No Local GGUF Found — Open Models Hub';
+      }
+      const cBtn = document.getElementById('toggleCoordBtn');
+      if (cBtn && !cBtn.dataset.busy) {
+        cBtn.innerHTML = state.coordinatorRunning
+          ? `${iconPause}<span>STOP COORDINATOR</span>`
+          : `${iconPlay}<span>START CLUSTER &amp; SERVE</span>`;
+      }
 
-      // Models dropdown (only rebuild if count or paths changed)
+      // Models dropdown
       const sel = document.getElementById('modelSelect');
       const sig = (state.models || []).map(m => m.filePath).join('|');
       if (sel.dataset.sig !== sig) {
@@ -1540,6 +2039,7 @@
             ${sm.quantization ? `<span class="model-tag"><span class="model-tag-k">QUANT</span>${esc(sm.quantization)}</span>` : ''}
             <span class="model-tag"><span class="model-tag-k">SIZE</span>${sm.sizeGb} GB</span>
             ${sm.architecture ? `<span class="model-tag"><span class="model-tag-k">ARCH</span>${esc(sm.architecture)}</span>` : ''}
+            ${sm.blockCount ? `<span class="model-tag"><span class="model-tag-k">LAYERS</span>${sm.blockCount}</span>` : ''}
             ${sm.isNonChat ? `<span class="model-tag" style="border-color:#71717a;color:#f4f4f5;">NON-CHAT</span>` : ''}
           `;
         }
@@ -1547,17 +2047,17 @@
 
       // Memory fit bar + Per-node Tensor Split breakdown
       const fitTier = plan.fitLevel || (plan.fits ? 'READY' : 'TOO TIGHT');
-      const scoreBit = plan.fitScore ? ` // SCORE ${plan.fitScore}/100` : '';
-      const tpsBit = plan.estimatedTps ? ` // EST ~${plan.estimatedTps} TOK/S` : '';
-      const moeBit = plan.isMoE ? ' // MOE' : '';
-      document.getElementById('fitStatusLabel').textContent = `CLUSTER MEMORY FIT // ${fitTier}${scoreBit}${tpsBit}${moeBit}`;
-      document.getElementById('fitNumbersLabel').textContent = `${plan.requiredTotalMb} MB NEEDED / ${plan.totalClusterMb} MB POOLED (${plan.memUtilizationPct ? plan.memUtilizationPct.toFixed(1) : 0}%)`;
+      const scoreBit = plan.fitScore ? ` (${plan.fitScore}/100)` : '';
+      const tpsBit = plan.estimatedTps ? ` • Est ~${plan.estimatedTps} tok/s` : '';
+      const moeBit = plan.isMoE ? ' • MoE' : '';
+      document.getElementById('fitStatusLabel').textContent = `Memory Fit: ${fitTier}${scoreBit}${tpsBit}${moeBit}`;
+      document.getElementById('fitNumbersLabel').textContent = `${((plan.requiredTotalMb || 0) / 1024).toFixed(2)} GB needed / ${((plan.totalClusterMb || 0) / 1024).toFixed(2)} GB pooled (${plan.memUtilizationPct ? plan.memUtilizationPct.toFixed(1) : 0}%)`;
       const pct = plan.totalClusterMb > 0 ? Math.min(100, Math.round((plan.requiredTotalMb * 100) / plan.totalClusterMb)) : 0;
       document.getElementById('fitBarFill').style.width = pct + '%';
       const allocBox = document.getElementById('allocationsBox');
       if (allocBox) {
         allocBox.innerHTML = (plan.allocations || []).map(a =>
-          `<div class="kv-row"><span>SLICE // ${esc(a.name)} (${esc(a.endpoint)})</span><strong>${a.contributedMb} MB (${a.splitPercent}%)</strong></div>`
+          `<div class="kv-row"><span>${esc(a.name)} (${esc(a.endpoint)})</span><strong>${fmtGbFromMb(a.contributedMb)} • ${a.splitPercent}%</strong></div>`
         ).join('');
       }
 
@@ -1565,23 +2065,43 @@
       document.getElementById('fitHintsBox').textContent = hints.join(' • ');
       document.getElementById('resolvedCmdBox').textContent = plan.resolvedCommandLine || 'Select a GGUF model to preview resolved llama-server command.';
       document.getElementById('currentLlamaVerLabel').textContent = 'Installed llama.cpp: ' + bins.versionTag;
-      const apiBase = `http://${loc.primaryIp}:${state.settings.coordinatorPort}/v1`;
+
+      // External API info (uses live activePort or remote serving Coordinator!)
+      const apiHost = remoteServing ? (clusterCoord.primaryIp || loc.primaryIp) : loc.primaryIp;
+      const apiPort = remoteServing ? (clusterCoord.coordinatorPort || 8080) : activePort;
+      const apiBase = `http://${apiHost}:${apiPort}/v1`;
       const extUrlEl = document.getElementById('extApiUrl');
       const extCurlEl = document.getElementById('extCurlBox');
-      if (state.coordinatorRunning) {
+      if (state.coordinatorRunning || remoteServing) {
         if (extUrlEl) extUrlEl.textContent = apiBase;
         if (extCurlEl) extCurlEl.textContent = `curl ${apiBase}/chat/completions -H "Content-Type: application/json" -d '{"messages":[{"role":"user","content":"Hello from LlamaMesh!"}]}'`;
-      } else if (state.workerRunning) {
-        if (extUrlEl) extUrlEl.textContent = 'WORKER MODE (API SERVED BY COORDINATOR)';
-        if (extCurlEl) extCurlEl.textContent = '// This machine is running as an RPC Worker, not the API host.\n// Send OpenAI / chat requests to your Coordinator node IP instead.';
       } else {
         if (extUrlEl) extUrlEl.textContent = `${apiBase} (STANDBY)`;
-        if (extCurlEl) extCurlEl.textContent = `// Start Coordinator on this machine first to serve:\ncurl ${apiBase}/chat/completions -H "Content-Type: application/json" -d '{"messages":[{"role":"user","content":"Hello from LlamaMesh!"}]}'`;
+        if (extCurlEl) extCurlEl.textContent = `// Start Coordinator first to serve:\ncurl ${apiBase}/chat/completions -H "Content-Type: application/json" -d '{"messages":[{"role":"user","content":"Hello from LlamaMesh!"}]}'`;
       }
       renderTensorSplitSliders(plan, state.settings);
 
-      // Workers grid
-      const workers = state.workers || [];
+      // Portable & Storage Paths in Settings
+      if (state.portable) {
+        const pt = state.portable;
+        const pRootEl = document.getElementById('portRootLbl');
+        const pModEl = document.getElementById('portModelsLbl');
+        const pBinEl = document.getElementById('portBinsLbl');
+        const pBtn = document.getElementById('togglePortableModeBtn');
+        if (pRootEl) pRootEl.textContent = pt.activeRoot || '--';
+        if (pModEl) pModEl.textContent = `${pt.modelsDir || '--'} (${(state.models || []).length} GGUF${(state.models || []).length === 1 ? '' : 's'})`;
+        if (pBinEl) pBinEl.textContent = `${pt.llamaBinDir || '--'} (${bins.llamaServerPath || bins.rpcServerPath ? bins.versionTag : 'empty'})`;
+        if (pBtn) {
+          pBtn.textContent = pt.exePortableActive ? 'PORTABLE NEXT-TO-EXE: ON' : 'PORTABLE NEXT-TO-EXE: OFF';
+          pBtn.className = 'btn btn-sm' + (pt.exePortableActive ? ' btn-invert' : '');
+          pBtn.disabled = !pt.canUseExePortable && !pt.exePortableActive;
+          pBtn.title = pt.canUseExePortable
+            ? 'Store settings.json, models/, and llama.cpp/ directly beside the executable'
+            : 'Move the binary out of Downloads/Desktop/Temp/.app into its own folder to enable next-to-exe portable mode';
+        }
+      }
+
+      // Topology + Sidebar stats + Top status badge
       renderTopologyGraph(state);
       const sbPool = document.getElementById('sbPoolRam');
       const sbNodes = document.getElementById('sbNodesCnt');
@@ -1592,42 +2112,58 @@
       if (sbBar) sbBar.style.width = pct + '%';
       if (topSt) {
         if (state.coordinatorRunning) {
-          topSt.textContent = 'SERVING :' + state.settings.coordinatorPort;
+          topSt.innerHTML = state.coordinatorHealthy ? `SERVING :${activePort}` : `${OC_SPINNER_SM}<span>LOADING :${activePort}</span>`;
+          topSt.className = 'badge ' + (state.coordinatorHealthy ? 'badge-on' : 'badge-warn');
+          topSt.title = `Coordinator active on port ${activePort}`;
+        } else if (wOnline) {
+          topSt.textContent = 'WORKER :' + loc.rpcPort;
           topSt.className = 'badge badge-on';
-          topSt.title = `Coordinator active: serving OpenAI API & llama.cpp WebUI on port ${state.settings.coordinatorPort}`;
-        } else if (state.workerRunning) {
-          topSt.textContent = 'WORKER :' + state.settings.rpcPort;
-          topSt.className = 'badge badge-on';
-          topSt.title = `RPC Worker active: sharing ${loc.safeRpcMemoryMb} MB over port ${state.settings.rpcPort}`;
+          topSt.title = `RPC Worker online: sharing ${fmtGbFromMb(loc.safeRpcMemoryMb)} over port ${loc.rpcPort}`;
+        } else if (wStarting) {
+          topSt.innerHTML = `${OC_SPINNER_SM}<span>STARTING WORKER</span>`;
+          topSt.className = 'badge badge-warn';
+          topSt.title = 'RPC Worker engine starting...';
         } else {
-          topSt.textContent = 'STANDBY';
+          topSt.textContent = localRole === 'worker' ? 'WORKER STANDBY' : 'STANDBY';
           topSt.className = 'badge';
-          topSt.title = 'Standby: neither Coordinator nor Worker is currently started on this PC';
+          topSt.title = 'Standby: engine is currently stopped on this computer';
         }
       }
-      document.getElementById('workersHeadTitle').textContent = `DISCOVERED MESH WORKERS (${workers.length})`;
+
+      // Discovered Workers Grid (with UNPIN on saved manual entries & verified button feedback)
+      const savedList = (state.settings && state.settings.savedWorkers) || [];
+      document.getElementById('workersHeadTitle').textContent = `Mesh Workers (${workers.length})`;
       const wg = document.getElementById('workersGrid');
       if (workers.length === 0) {
-        wg.innerHTML = `<div style="color:var(--muted);">No remote workers detected yet. Run "llamamesh join" (or open LlamaMesh and click JOIN MESH AS WORKER) on another computer on your Wi-Fi, Ethernet, or Tailscale.</div>`;
+        wg.innerHTML = `<div style="color:var(--muted);font-size:12.5px;">No remote workers detected yet. Open LlamaMesh on another PC on your Wi-Fi, Ethernet, or Tailscale, select Worker, and click Start RPC Worker.</div>`;
       } else {
-        wg.innerHTML = workers.map(w => `
+        wg.innerHTML = workers.map(w => {
+          const isSaved = savedList.some(sw => sw.host === w.primaryIp || sw.id === w.nodeId);
+          return `
           <div class="node-card">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-              <strong style="display:inline-flex;align-items:center;gap:6px;">${esc(w.nodeName)}${w.tailscaleIp ? `<span class="ts-pill" title="Tailscale: ${esc(w.tailscaleIp)}">${TAILSCALE_ICON_SVG}<span>TS</span></span>` : ''}</strong>
+              <strong style="display:inline-flex;align-items:center;gap:6px;font-size:13.5px;">${esc(w.nodeName)}${w.linkType === 'direct-ethernet' ? `<span class="ts-pill" title="Direct Ethernet Cable (${esc(w.primaryIp)})">${ETHERNET_ICON_SVG}<span>ETH</span></span>` : ''}${w.tailscaleIp ? `<span class="ts-pill" title="Tailscale: ${esc(w.tailscaleIp)}">${TAILSCALE_ICON_SVG}<span>TS</span></span>` : ''}</strong>
               <span class="badge ${w.rpcPortReachable ? 'badge-on' : ''}">${w.rpcPortReachable ? 'RPC READY' : 'IDLE AGENT'}</span>
             </div>
-            <div class="kv-row"><span>ENDPOINT</span><strong class="copyable">${esc(w.primaryIp)}:${w.rpcPort}</strong></div>
-            ${w.tailscaleIp && w.tailscaleIp !== w.primaryIp ? `<div class="kv-row"><span>TAILSCALE</span><strong class="copyable" style="display:inline-flex;align-items:center;gap:5px;">${TAILSCALE_ICON_SVG}<span>${esc(w.tailscaleIp)}</span></strong></div>` : ''}
-            <div class="kv-row"><span>SAFE RAM SHARE</span><strong>${w.safeRpcMemoryMb} MB</strong></div>
-            <div class="kv-row"><span>PLATFORM / LATENCY</span><strong>${esc(w.platformTag)} • ${w.latencyMs >= 0 ? w.latencyMs + ' ms' : '--'}</strong></div>
-            ${!w.isRawRpcOnly && w.agentPort > 0 ? `
+            <div class="kv-row"><span>Endpoint</span><strong class="copyable">${esc(w.primaryIp)}:${w.rpcPort}</strong></div>
+            ${w.tailscaleIp && w.tailscaleIp !== w.primaryIp ? `<div class="kv-row"><span>Tailscale</span><strong class="copyable" style="display:inline-flex;align-items:center;gap:5px;">${TAILSCALE_ICON_SVG}<span>${esc(w.tailscaleIp)}</span></strong></div>` : ''}
+            <div class="kv-row"><span>Shared RAM</span><strong>${fmtGbFromMb(w.safeRpcMemoryMb)} (${w.safeRpcMemoryMb} MB)</strong></div>
+            <div class="kv-row"><span>Platform / Ping</span><strong>${esc(w.platformTag)} • ${w.latencyMs >= 0 ? Number(w.latencyMs).toFixed(1) + ' ms' : '--'}</strong></div>
             <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap;">
-              <button class="btn btn-sm" onclick="remoteWorker('${esc(w.primaryIp)}', ${w.agentPort}, true)">START RPC</button>
-              <button class="btn btn-sm" onclick="remoteWorker('${esc(w.primaryIp)}', ${w.agentPort}, false)">STOP RPC</button>
-              ${w.llamaVersion === 'not installed' ? `<button class="btn btn-invert btn-sm" onclick="provisionWorker('${esc(w.primaryIp)}', ${w.agentPort})">INSTALL LLAMA.CPP</button>` : ''}
-            </div>` : ''}
+              ${!w.isRawRpcOnly && w.agentPort > 0 ? `
+                <button class="btn btn-sm" onclick="remoteWorker('${esc(w.primaryIp)}', ${w.agentPort}, true, this)">START RPC</button>
+                <button class="btn btn-sm" onclick="remoteWorker('${esc(w.primaryIp)}', ${w.agentPort}, false, this)">STOP RPC</button>
+                ${w.llamaVersion === 'not installed' ? `<button class="btn btn-invert btn-sm" onclick="provisionWorker('${esc(w.primaryIp)}', ${w.agentPort}, this)">INSTALL ENGINE</button>` : ''}
+              ` : ''}
+              ${isSaved ? `<button class="btn btn-sm" onclick="unpinSavedWorker('${esc(w.primaryIp)}', '${esc(w.nodeId)}')" title="Remove pinned worker">UNPIN</button>` : ''}
+            </div>
           </div>
-        `).join('');
+        `;
+        }).join('');
+      }
+
+      if (!document.getElementById('onboardingModal').classList.contains('hidden')) {
+        renderOnboarding();
       }
 
       // Hub presets & detected folders
@@ -1753,7 +2289,7 @@
             <div class="dl-row-top">
               <span class="dl-name" title="${esc(it.name)}">${esc(it.name)}</span>
               <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
-                <span class="${tagCls}">${esc(stTxt)}</span>
+                <span class="${tagCls}" style="gap:5px;">${it.status === 'downloading' ? OC_SPINNER_SM : ''}<span>${esc(stTxt)}</span></span>
                 ${isLive ? `<button class="icon-close-btn" style="width:20px;min-width:20px;height:20px;" onclick="cancelDownload('${esc(it.id)}')" title="Cancel" aria-label="Cancel">${CLOSE_ICON_SVG}</button>` : ''}
               </div>
             </div>
@@ -1868,18 +2404,46 @@
       document.getElementById('setNoMmap').checked = !!s.inference.noMmap;
     }
 
-    window.remoteWorker = async (host, agentPort, start) => {
+    window.remoteWorker = async (host, agentPort, start, btnEl) => {
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = start ? 'STARTING...' : 'STOPPING...'; }
+      toast(`${start ? 'STARTING' : 'STOPPING'} RPC WORKER ON ${host}...`);
       try {
         await api('/api/remote-worker', 'POST', { host, agentPort, start });
-        toast((start ? 'STARTED ' : 'STOPPED ') + host);
-        setTimeout(pollStatus, 500);
-      } catch (e) { toast(e.message); }
+        await new Promise(r => setTimeout(r, 700));
+        await api('/api/scan', 'POST', {}).catch(() => {});
+        await pollStatus();
+        const peer = (state && state.workers || []).find(w => w.primaryIp === host || w.tailscaleIp === host);
+        if (start) {
+          toast(peer && peer.rpcPortReachable
+            ? `REMOTE WORKER ONLINE: ${peer.nodeName || host} (:${peer.rpcPort})`
+            : `SENT START TO ${host} — ENGINE INITIALIZING`);
+        } else {
+          toast(`REMOTE WORKER STOPPED: ${(peer && peer.nodeName) || host}`);
+        }
+      } catch (e) {
+        toast('REMOTE WORKER ERROR: ' + e.message, 6500);
+        if (btnEl) btnEl.disabled = false;
+      }
     };
-    window.provisionWorker = async (host, agentPort) => {
+    window.provisionWorker = async (host, agentPort, btnEl) => {
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'INSTALLING...'; }
       try {
         await api('/api/provision-worker', 'POST', { host, agentPort });
-        toast('REMOTE WORKER DOWNLOADING LLAMA.CPP...');
-      } catch (e) { toast(e.message); }
+        toast(`REMOTE WORKER ${host} DOWNLOADING LLAMA.CPP ENGINE...`);
+        setTimeout(pollStatus, 1500);
+      } catch (e) {
+        toast('PROVISION ERROR: ' + e.message, 6500);
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'INSTALL ENGINE'; }
+      }
+    };
+    window.unpinSavedWorker = async (host, nodeId) => {
+      if (!state || !state.settings) return;
+      state.settings.savedWorkers = (state.settings.savedWorkers || []).filter(
+        sw => sw.host !== host && sw.id !== nodeId
+      );
+      await api('/api/settings', 'POST', state.settings);
+      toast(`UNPINNED WORKER ${host}`);
+      pollStatus();
     };
     window.pullModel = async (target) => {
       try {
@@ -1932,13 +2496,17 @@
       grid.innerHTML = list.map(r => {
         const active = r.id === hubSelectedRepo ? ' active' : '';
         const shortName = r.id.includes('/') ? r.id.split('/').slice(1).join('/') : r.id;
-        const caps = (r.capabilities || []).map(c => `<span class="hub-cap-tag">${esc(c)}</span>`).join('');
+        const caps = renderHubCapTags(r.capabilities);
         return `
           <div class="hub-item${active}" onclick="inspectHfRepo('${esc(r.id)}')">
             <div class="hub-item-title">${esc(shortName)}</div>
             <div class="hub-item-meta">
               <span>${esc(r.author || '')}</span>
-              <span>${Number(r.downloads || 0).toLocaleString()} DL | ${r.likes || 0} LIKES${r.lastModified ? ' | ' + formatAge(r.lastModified) : ''}</span>
+              <span style="display:inline-flex;align-items:center;gap:8px;">
+                <span class="hub-stat-inline" title="${Number(r.downloads || 0).toLocaleString()} downloads">${DL_ICON_SVG}<span>${fmtCompactNum(r.downloads)}</span></span>
+                <span class="hub-stat-inline" title="${Number(r.likes || 0).toLocaleString()} likes">${LIKE_ICON_SVG}<span>${fmtCompactNum(r.likes)}</span></span>
+                ${r.lastModified ? `<span>${formatAge(r.lastModified)}</span>` : ''}
+              </span>
             </div>
             ${caps ? `<div class="hub-cap-row">${caps}</div>` : ''}
           </div>
@@ -1948,7 +2516,7 @@
 
     async function runHfSearch(q) {
       const grid = document.getElementById('hfResultsGrid');
-      grid.innerHTML = '<div style="padding:14px;color:var(--muted);">Querying Hugging Face GGUF Hub...</div>';
+      grid.innerHTML = `<div style="padding:14px;" class="oc-inline-load">${OC_SPINNER_HTML}<span>Querying Hugging Face GGUF Hub...</span></div>`;
       try {
         const data = await api('/api/hf/search?q=' + encodeURIComponent(q || '') + '&sort=' + encodeURIComponent(hubSortMode));
         hubResultsCache = data.results || [];
@@ -1966,7 +2534,7 @@
       hubSelectedRepo = repo;
       renderHubList();
       const pane = document.getElementById('hubDetailPane');
-      pane.innerHTML = `<div style="color:var(--muted);padding:12px;">Loading ${esc(repo)} quantizations and README...</div>`;
+      pane.innerHTML = `<div style="padding:12px;" class="oc-inline-load">${OC_SPINNER_HTML}<span>Loading ${esc(repo)} quantizations and README...</span></div>`;
       try {
         const d = await api('/api/hf/repo?repo=' + encodeURIComponent(repo));
         const poolMb = (state && state.plan && state.plan.totalClusterMb) ? state.plan.totalClusterMb : 4096;
@@ -1975,7 +2543,7 @@
         if (fitOnly) {
           files = files.filter(f => f.estimatedTotalMb <= poolMb);
         }
-        const caps = (d.capabilities || []).map(c => `<span class="hub-cap-tag">${esc(c)}</span>`).join('');
+        const caps = renderHubCapTags(d.capabilities);
         let bestIdx = 0;
         let bestRank = -1;
         files.forEach((f, idx) => {
@@ -2012,11 +2580,13 @@
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;border-bottom:1px solid #222;padding-bottom:10px;">
             <div>
               <div style="font-size:15px;font-weight:700;word-break:break-all;">${esc(d.id)}</div>
-              <div style="font-size:10px;color:var(--muted);margin-top:4px;">
-                ${Number(d.downloads || 0).toLocaleString()} DOWNLOADS &nbsp;|&nbsp; ${d.likes || 0} LIKES ${d.lastModified ? '&nbsp;|&nbsp; UPDATED ' + formatAge(d.lastModified).toUpperCase() : ''}
+              <div style="font-size:10.5px;color:var(--muted);margin-top:4px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                <span class="hub-stat-inline" title="${Number(d.downloads || 0).toLocaleString()} downloads">${DL_ICON_SVG}<span>${fmtCompactNum(d.downloads)}</span></span>
+                <span class="hub-stat-inline" title="${Number(d.likes || 0).toLocaleString()} likes">${LIKE_ICON_SVG}<span>${fmtCompactNum(d.likes)}</span></span>
+                ${d.lastModified ? `<span>UPDATED ${formatAge(d.lastModified).toUpperCase()}</span>` : ''}
               </div>
             </div>
-            <button class="btn btn-sm" onclick="navigator.clipboard && navigator.clipboard.writeText('${esc(d.id)}'); toast('COPIED REPO ID');" type="button">COPY ID</button>
+            <button class="btn btn-sm" onclick="flashCopyButton(this, '${esc(d.id)}', 'COPIED')" type="button">${COPY_ICON_SVG}<span>COPY ID</span></button>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
             <span class="badge badge-on">GGUF</span>
@@ -2202,20 +2772,153 @@
     });
 
     document.getElementById('autoInstallBtn').addEventListener('click', async () => {
-      try { await api('/api/install-llama', 'POST', {}); toast('DOWNLOADING LLAMA.CPP...'); pollStatus(); }
-      catch (e) { toast(e.message); }
-    });
-    document.getElementById('reinstallLlamaBtn').addEventListener('click', async () => {
-      try { await api('/api/install-llama', 'POST', {}); switchTab('dashboard'); toast('UPDATING LLAMA.CPP...'); }
-      catch (e) { toast(e.message); }
-    });
-
-    document.getElementById('toggleWorkerBtn').addEventListener('click', async () => {
       try {
-        if (state && state.workerRunning) { await api('/api/local-worker/stop', 'POST', {}); toast('WORKER STOPPED'); }
-        else { await api('/api/local-worker/start', 'POST', {}); toast('WORKER ACTIVE ON MESH'); }
+        setDownloadsPanel(true);
+        await api('/api/install-llama', 'POST', {});
+        toast('DOWNLOADING LLAMA.CPP ENGINE...');
         pollStatus();
       } catch (e) { toast(e.message); }
+    });
+    document.getElementById('reinstallLlamaBtn').addEventListener('click', async () => {
+      try {
+        setDownloadsPanel(true);
+        await api('/api/install-llama', 'POST', {});
+        switchTab('dashboard');
+        toast('UPDATING LLAMA.CPP ENGINE...');
+        pollStatus();
+      } catch (e) { toast(e.message); }
+    });
+
+    async function setDeviceRole(role, targetHost, startEngine) {
+      try {
+        const label = targetHost ? `TRANSFERRING COORDINATOR TO ${targetHost}...` : `SWITCHING ROLE TO ${role.toUpperCase()}...`;
+        toast(label);
+        await api('/api/role', 'POST', { role, targetHost: targetHost || '', startEngine: !!startEngine });
+        await pollStatus();
+        toast(targetHost
+          ? `COORDINATOR SET TO ${targetHost} — THIS DEVICE IS WORKER`
+          : `THIS DEVICE IS NOW ${role.toUpperCase()}`);
+      } catch (e) {
+        toast('ROLE SWITCH ERROR: ' + e.message, 6500);
+      }
+    }
+    document.getElementById('pickRoleCoordBtn').addEventListener('click', () => setDeviceRole('coordinator', '', false));
+    document.getElementById('pickRoleWorkerBtn').addEventListener('click', () => setDeviceRole('worker', '', false));
+    document.getElementById('workerClaimCoordBtn').addEventListener('click', () => setDeviceRole('coordinator', '', false));
+    document.getElementById('workerOpenChatBtn').addEventListener('click', () => switchTab('chat'));
+
+    document.getElementById('workerRamSlider').addEventListener('input', (e) => {
+      const sl = e.target;
+      sl.dataset.dirty = '1';
+      const pct = parseInt(sl.value, 10) || 70;
+      const totMb = (state && state.localNode && state.localNode.totalRamMb) || 8192;
+      const mb = Math.max(512, Math.floor((totMb * (pct / 100)) / 256) * 256);
+      const lbl = document.getElementById('workerRamSliderLbl');
+      if (lbl) lbl.textContent = `${pct}% (${fmtGbFromMb(mb)})`;
+    });
+    document.getElementById('workerRamSaveBtn').addEventListener('click', async () => {
+      if (!state || !state.settings) return;
+      const sl = document.getElementById('workerRamSlider');
+      const pct = parseInt(sl.value, 10) || 70;
+      const totMb = (state.localNode && state.localNode.totalRamMb) || 8192;
+      const fixedMb = Math.max(512, Math.floor((totMb * (pct / 100)) / 256) * 256);
+      state.settings.workerShareRatio = pct / 100.0;
+      state.settings.workerMaxMemoryMb = fixedMb;
+      state.settings.unrestrictedMemory = false;
+      sl.dataset.dirty = '';
+      await api('/api/settings', 'POST', state.settings);
+      if (state.workerRunning) {
+        await api('/api/local-worker/stop', 'POST', {});
+        await startLocalWorkerWithVerification();
+      } else {
+        toast(`LOCAL WORKER RAM CAP SET TO ${fmtGbFromMb(fixedMb)}`);
+        pollStatus();
+      }
+    });
+
+    document.getElementById('togglePortableModeBtn').addEventListener('click', async () => {
+      if (!state || !state.portable) return;
+      const want = !state.portable.exePortableActive;
+      try {
+        const res = await api('/api/portable-mode', 'POST', { enable: want });
+        toast(res.exePortableActive
+          ? `PORTABLE MODE ENABLED: ${res.activeRoot}`
+          : `USING OS DATA FOLDER: ${res.activeRoot}`);
+        await pollStatus();
+      } catch (e) {
+        toast(e.message, 6500);
+      }
+    });
+
+    let workerWatchId = 0;
+    async function startLocalWorkerWithVerification() {
+      const btn = document.getElementById('toggleWorkerBtn');
+      const myWatch = ++workerWatchId;
+      workerTransitionBusy = true;
+      if (btn) { btn.disabled = true; btn.innerHTML = `${OC_SPINNER_HTML}<span>STARTING RPC WORKER...</span>`; }
+      const rpcPort = (state && state.settings && state.settings.rpcPort) || 50052;
+      toast(`STARTING RPC WORKER ON :${rpcPort}...`);
+      try {
+        const res = await api('/api/local-worker/start', 'POST', {});
+        workerTransitionBusy = false;
+        if (res && res.installingEngine) {
+          setDownloadsPanel(true);
+          toast('INSTALLING LLAMA.CPP ENGINE — WORKER WILL AUTO-START WHEN READY', 6500);
+        }
+        const deadline = Date.now() + (res && res.installingEngine ? 240000 : 25000);
+        while (Date.now() < deadline && workerWatchId === myWatch) {
+          await new Promise(r => setTimeout(r, 750));
+          if (workerWatchId !== myWatch) return;
+          state = await api('/api/status');
+          renderState();
+          const loc = state.localNode || {};
+          if (state.workerRunning && loc.rpcPortReachable) {
+            toast(`WORKER ONLINE — SHARING ${fmtGbFromMb(loc.safeRpcMemoryMb)} (${loc.gpuSummary || 'CPU'}) ON ${loc.primaryIp}:${loc.rpcPort}`, 5500);
+            return;
+          }
+          if (!state.workerRunning && !state.workerInstalling) {
+            const logs = await api('/api/logs').catch(() => ({ worker: [] }));
+            const tail = ((logs && logs.worker) || []).slice(-15);
+            const errLine = [...tail].reverse().find(l => /error|fail|exit|already in use/i.test(l)) || tail[tail.length - 1] || 'rpc-server exited unexpectedly';
+            toast(`WORKER FAILED TO START: ${errLine.slice(0, 140)}`, 7000);
+            return;
+          }
+        }
+        if (workerWatchId === myWatch) {
+          toast(`WORKER STILL INITIALIZING ON :${rpcPort} — CHECK LOGS`, 6000);
+        }
+      } catch (e) {
+        workerTransitionBusy = false;
+        if (btn) btn.disabled = false;
+        toast('WORKER START ERROR: ' + e.message, 6500);
+        pollStatus();
+      }
+    }
+
+    async function stopLocalWorkerWithVerification() {
+      const btn = document.getElementById('toggleWorkerBtn');
+      workerWatchId++;
+      workerTransitionBusy = true;
+      if (btn) { btn.disabled = true; btn.innerHTML = '<span>STOPPING WORKER...</span>'; }
+      try {
+        await api('/api/local-worker/stop', 'POST', {});
+        workerTransitionBusy = false;
+        await pollStatus();
+        const p = (state && state.settings && state.settings.rpcPort) || 50052;
+        toast(`WORKER STOPPED — PORT :${p} CLOSED`);
+      } catch (e) {
+        workerTransitionBusy = false;
+        toast('WORKER STOP ERROR: ' + e.message);
+        pollStatus();
+      }
+    }
+
+    document.getElementById('toggleWorkerBtn').addEventListener('click', async () => {
+      if (state && (state.workerRunning || state.workerInstalling)) {
+        await stopLocalWorkerWithVerification();
+      } else {
+        await startLocalWorkerWithVerification();
+      }
     });
 
     let coordStartWatchId = 0;
@@ -2241,19 +2944,21 @@
             return;
           }
 
-          // Genuine readiness check: llama-server ready log OR live /health 200 OK
-          const logReady = tail.some(l => /server is listening on|HTTP server listening|all slots are idle|starting the main loop/i.test(l));
-          let httpReady = false;
-          try {
-            const hr = await fetch(`http://${host}:${port}/health`, { mode: 'cors' });
-            if (hr.ok) {
-              const hj = await hr.json().catch(() => ({}));
-              if (!hj.status || hj.status === 'ok') httpReady = true;
-            }
-          } catch {}
+          const livePort = st.activeCoordinatorPort || port;
+          const logReady = tail.some(l => /server is listening on|HTTP server listening|all slots are idle|starting the main loop|server_on_li: listening/i.test(l));
+          let httpReady = !!st.coordinatorHealthy;
+          if (!httpReady) {
+            try {
+              const hr = await fetch(`http://${host}:${livePort}/health`, { mode: 'cors' });
+              if (hr.ok) {
+                const hj = await hr.json().catch(() => ({}));
+                if (!hj.status || hj.status === 'ok') httpReady = true;
+              }
+            } catch {}
+          }
 
-          if (logReady || httpReady) {
-            toast(`CLUSTER STARTED & SERVING ON :${port}`, 5500);
+          if (logReady && st.coordinatorHealthy || httpReady) {
+            toast(`CLUSTER STARTED & SERVING ON :${livePort}`, 5500);
             return;
           }
         } catch {}
@@ -2274,18 +2979,23 @@
         } else {
           const modelPath = document.getElementById('modelSelect').value;
           if (!modelPath) { toast('SELECT A GGUF MODEL FIRST'); return; }
-          const port = (state && state.settings && state.settings.coordinatorPort) || 8080;
+          const port = (state && state.plan && state.plan.resolvedPort) || (state && state.settings && state.settings.coordinatorPort) || 8080;
           const myWatch = ++coordStartWatchId;
           btn.disabled = true;
+          btn.dataset.busy = '1';
+          btn.innerHTML = `${OC_SPINNER_HTML}<span>STARTING CLUSTER...</span>`;
           toast('STARTING CLUSTER & LOADING MODEL...');
           await api('/api/coordinator/start', 'POST', { modelPath });
+          delete btn.dataset.busy;
           btn.disabled = false;
           await pollStatus();
-          verifyCoordinatorStarted(myWatch, port);
+          verifyCoordinatorStarted(myWatch, (state && state.activeCoordinatorPort) || port);
         }
       } catch (e) {
+        delete btn.dataset.busy;
         btn.disabled = false;
         toast('START FAILED: ' + e.message, 6500);
+        pollStatus();
       }
     });
 
@@ -2296,17 +3006,54 @@
       pollStatus();
     });
 
-    document.getElementById('refreshModelsBtn').addEventListener('click', () => {
-      document.getElementById('modelSelect').dataset.sig = '';
-      pollStatus();
-      toast('RESCANNED MODELS');
+    document.getElementById('refreshModelsBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('refreshModelsBtn');
+      btn.disabled = true;
+      try {
+        const res = await api('/api/models/rescan', 'POST', {});
+        document.getElementById('modelSelect').dataset.sig = '';
+        await pollStatus();
+        toast(`RESCANNED FOLDERS — FOUND ${res.count || 0} GGUF MODEL(S)`);
+      } catch (e) {
+        toast('RESCAN ERROR: ' + e.message);
+      } finally {
+        btn.disabled = false;
+      }
     });
 
-    document.getElementById('scanNowBtn').addEventListener('click', async () => {
-      toast('SCANNING LAN + TAILSCALE...');
-      try { await api('/api/scan', 'POST', {}); await pollStatus(); toast('SCAN COMPLETE'); }
-      catch (e) { toast(e.message); }
-    });
+    let activeScanRunning = false;
+    async function runActiveNetworkScan() {
+      const b1 = document.getElementById('scanNowBtn');
+      const b2 = document.getElementById('topoScanBtn');
+      const sp = document.getElementById('topoRadarSpinner');
+      const prevB2 = b2 ? b2.innerHTML : '';
+      activeScanRunning = true;
+      if (sp) sp.classList.remove('hidden');
+      if (b1) b1.disabled = true;
+      if (b2) {
+        b2.disabled = true;
+        b2.innerHTML = `${OC_SPINNER_SM}<span>SCANNING</span>`;
+      }
+      triggerTopologyRadarOnce();
+      toast('SCANNING LAN + DIRECT ETH + TAILSCALE...');
+      try {
+        const nodes = await api('/api/scan', 'POST', {});
+        await pollStatus();
+        const cnt = Array.isArray(nodes) ? nodes.length : ((state && state.workers && state.workers.length) || 0);
+        toast(cnt > 0 ? `SCAN COMPLETE — ${cnt} PEER(S) DETECTED` : 'SCAN COMPLETE — NO REMOTE PEERS FOUND');
+      } catch (e) {
+        toast('SCAN ERROR: ' + e.message);
+      } finally {
+        activeScanRunning = false;
+        if (b1) b1.disabled = false;
+        if (b2) {
+          b2.disabled = false;
+          b2.innerHTML = prevB2;
+        }
+        if (sp && state && state.workers && state.workers.length > 0) sp.classList.add('hidden');
+      }
+    }
+    document.getElementById('scanNowBtn').addEventListener('click', runActiveNetworkScan);
 
     document.getElementById('addManualWorkerBtn').addEventListener('click', async () => {
       if (!state) return;
@@ -2333,9 +3080,8 @@
       btn.textContent = hidden ? 'SHOW CMD' : 'HIDE CMD';
     });
 
-    document.getElementById('copyCmdBtn').addEventListener('click', () => {
-      navigator.clipboard?.writeText(document.getElementById('resolvedCmdBox').textContent);
-      toast('COPIED COMMAND');
+    document.getElementById('copyCmdBtn').addEventListener('click', (e) => {
+      flashCopyButton(e.currentTarget, document.getElementById('resolvedCmdBox').textContent, 'COPIED');
     });
 
     document.getElementById('saveSettingsBtn').addEventListener('click', async () => {
@@ -2375,9 +3121,15 @@
 
     async function runDoctor(fix) {
       const box = document.getElementById('doctorList');
-      box.innerHTML = '<div>Running pre-flight diagnostics...</div>';
+      const bRun = document.getElementById('runDoctorBtn');
+      const bFix = document.getElementById('fixDoctorBtn');
+      if (bRun) bRun.disabled = true;
+      if (bFix) bFix.disabled = true;
+      box.innerHTML = `<div class="oc-inline-load">${OC_SPINNER_HTML}<span>Running pre-flight cluster diagnostics...</span></div>`;
       try {
         const items = await api('/api/doctor?fix=' + (fix ? '1' : '0'), 'POST', {});
+        const passCnt = items.filter(x => x.status === 'PASS').length;
+        const issueCnt = items.length - passCnt;
         box.innerHTML = items.map(it => `
           <div class="node-card">
             <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -2385,52 +3137,206 @@
               <span class="badge ${it.status === 'PASS' ? 'badge-on' : 'badge-warn'}">${esc(it.status)}</span>
             </div>
             <div>${esc(it.detail)}</div>
-            ${it.fixHint ? `<div style="color:var(--muted);font-size:10px;">FIX: ${esc(it.fixHint)}</div>` : ''}
+            ${it.fixHint ? `<div style="color:var(--muted);font-size:11px;">FIX: ${esc(it.fixHint)}</div>` : ''}
           </div>
         `).join('');
-      } catch (e) { box.innerHTML = `<div>Error: ${esc(e.message)}</div>`; }
+        if (fix) {
+          toast(issueCnt === 0 ? `AUTO-FIX COMPLETE — ALL ${passCnt} CHECKS PASS` : `DOCTOR: ${passCnt} PASS, ${issueCnt} REMAINING`);
+        }
+      } catch (e) {
+        box.innerHTML = `<div>Error: ${esc(e.message)}</div>`;
+        toast('DOCTOR ERROR: ' + e.message);
+      } finally {
+        if (bRun) bRun.disabled = false;
+        if (bFix) bFix.disabled = false;
+      }
     }
     document.getElementById('runDoctorBtn').addEventListener('click', () => runDoctor(false));
     document.getElementById('fixDoctorBtn').addEventListener('click', () => runDoctor(true));
 
+    function updateLogBoxPreservingScroll(el, text) {
+      if (!el) return;
+      if (el.textContent === text) return;
+      const wasAtBottom = el.scrollTop === 0 && el.scrollHeight <= el.clientHeight + 4 || (el.scrollHeight - el.scrollTop - el.clientHeight) < 40;
+      const prevTop = el.scrollTop;
+      el.textContent = text;
+      el.scrollTop = wasAtBottom ? el.scrollHeight : prevTop;
+    }
     async function refreshLogs() {
       try {
         const logs = await api('/api/logs');
-        document.getElementById('coordLogBox').textContent = (logs.coordinator || []).join('\n') || 'No coordinator logs yet.';
-        document.getElementById('workerLogBox').textContent = (logs.worker || []).join('\n') || 'No worker logs yet.';
+        updateLogBoxPreservingScroll(document.getElementById('coordLogBox'), (logs.coordinator || []).join('\n') || 'No coordinator logs yet.');
+        updateLogBoxPreservingScroll(document.getElementById('workerLogBox'), (logs.worker || []).join('\n') || 'No worker logs yet.');
       } catch (e) {}
     }
+    document.getElementById('copyCoordLogsBtn').addEventListener('click', (e) => flashCopyButton(e.currentTarget, document.getElementById('coordLogBox').textContent, 'COPIED'));
+    document.getElementById('copyWorkerLogsBtn').addEventListener('click', (e) => flashCopyButton(e.currentTarget, document.getElementById('workerLogBox').textContent, 'COPIED'));
+    document.getElementById('clearCoordLogsBtn').addEventListener('click', async () => {
+      await api('/api/logs/clear', 'POST', { target: 'coordinator' });
+      await refreshLogs();
+      toast('CLEARED COORDINATOR LOGS');
+    });
+    document.getElementById('clearWorkerLogsBtn').addEventListener('click', async () => {
+      await api('/api/logs/clear', 'POST', { target: 'worker' });
+      await refreshLogs();
+      toast('CLEARED WORKER LOGS');
+    });
 
-    // Chat
+    // Chat (Live Token-by-Token SSE Streaming + AbortController Stop)
+    function resolveActiveLlamaHttpBase() {
+      if (!state) return 'http://127.0.0.1:8080';
+      const loc = state.localNode || {};
+      const cc = state.clusterCoordinator || null;
+      if (!state.coordinatorRunning && cc && cc.nodeId !== loc.nodeId && cc.coordinatorRunning) {
+        return `http://${cc.primaryIp || cc.tailscaleIp || '127.0.0.1'}:${cc.coordinatorPort || 8080}`;
+      }
+      const port = state.activeCoordinatorPort || (state.settings && state.settings.coordinatorPort) || 8080;
+      const host = loc.primaryIp || '127.0.0.1';
+      return `http://${host}:${port}`;
+    }
+
+    function setChatStreamingUI(streaming) {
+      chatStreaming = !!streaming;
+      const sendBtn = document.getElementById('chatSendBtn');
+      const stopBtn = document.getElementById('chatStopBtn');
+      const inp = document.getElementById('chatInput');
+      if (stopBtn) stopBtn.classList.toggle('hidden', !chatStreaming);
+      if (sendBtn) sendBtn.classList.toggle('hidden', chatStreaming);
+      if (inp) inp.disabled = chatStreaming;
+      document.querySelectorAll('.chat-chip').forEach(ch => { ch.disabled = chatStreaming; });
+    }
+
+    document.getElementById('chatStopBtn').addEventListener('click', () => {
+      if (chatAbortCtrl) {
+        chatAbortCtrl.abort();
+      }
+    });
+
     async function sendChat() {
+      if (chatStreaming) return;
       const inp = document.getElementById('chatInput');
       const text = inp.value.trim();
       if (!text) return;
       inp.value = '';
+      const emptyEl = document.getElementById('chatEmptyState');
+      if (emptyEl) emptyEl.remove();
+
       chatHistory.push({ role: 'user', content: text });
       appendChatBubble('USER', text, true);
-      const pending = appendChatBubble('ASSISTANT', 'Generating across mesh...', false);
+      const pending = appendChatBubble('ASSISTANT • STREAMING...', '', false);
+      const bodyEl = pending.querySelector('.msg-body');
+      const roleEl = pending.querySelector('.msg-role-txt');
+      roleEl.style.display = 'inline-flex';
+      roleEl.style.alignItems = 'center';
+      roleEl.style.gap = '7px';
+      roleEl.innerHTML = `${OC_SPINNER_SM}<span>ASSISTANT • EVALUATING PROMPT...</span>`;
+      const chatBox = document.getElementById('chatMessages');
+
+      const sysTxt = (document.getElementById('chatSystemInput') && document.getElementById('chatSystemInput').value || '').trim();
+      const payloadMsgs = sysTxt ? [{ role: 'system', content: sysTxt }, ...chatHistory] : chatHistory;
+
+      chatAbortCtrl = new AbortController();
+      setChatStreamingUI(true);
       const t0 = performance.now();
-      try {
-        const emptyEl = document.getElementById('chatEmptyState');
-        if (emptyEl) emptyEl.remove();
-        const sysTxt = (document.getElementById('chatSystemInput') && document.getElementById('chatSystemInput').value || '').trim();
-        const payloadMsgs = sysTxt ? [{ role: 'system', content: sysTxt }, ...chatHistory] : chatHistory;
-        const res = await api('/api/chat', 'POST', { messages: payloadMsgs });
+      let firstTokenAt = 0;
+      let fullReply = '';
+      let tokenChunks = 0;
+      let usageTokens = 0;
+
+      const tickId = setInterval(() => {
+        if (!chatStreaming) return;
         const secs = ((performance.now() - t0) / 1000).toFixed(1);
-        const reply = res.reply || '(empty response)';
-        chatHistory.push({ role: 'assistant', content: reply });
-        pending.querySelector('.msg-body').textContent = reply;
-        pending.querySelector('.msg-role-txt').textContent = `ASSISTANT (${secs}s${res.tps ? ' • ' + res.tps + ' tok/s' : ''})`;
+        if (tokenChunks === 0) {
+          roleEl.innerHTML = `${OC_SPINNER_SM}<span>ASSISTANT • EVALUATING PROMPT (${secs}s)...</span>`;
+        }
+      }, 250);
+
+      try {
+        const resp = await fetch('/api/chat/stream', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages: payloadMsgs }),
+          signal: chatAbortCtrl.signal
+        });
+        if (!resp.ok) {
+          const errJson = await resp.json().catch(() => ({}));
+          throw new Error(errJson.error || ('HTTP ' + resp.status));
+        }
+
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+
+          for (const rawLine of lines) {
+            const line = rawLine.trim();
+            if (!line.startsWith('data:')) continue;
+            const dataStr = line.slice(5).trim();
+            if (!dataStr || dataStr === '[DONE]') continue;
+            try {
+              const obj = JSON.parse(dataStr);
+              if (obj.usage && obj.usage.completion_tokens) {
+                usageTokens = obj.usage.completion_tokens;
+              }
+              const delta = obj.choices && obj.choices[0] && obj.choices[0].delta;
+              const piece = delta ? (delta.content || '') : '';
+              if (piece) {
+                if (!firstTokenAt) firstTokenAt = performance.now();
+                fullReply += piece;
+                tokenChunks++;
+                const stickBottom = (chatBox.scrollHeight - chatBox.scrollTop - chatBox.clientHeight) < 48;
+                bodyEl.textContent = fullReply;
+                if (stickBottom) chatBox.scrollTop = chatBox.scrollHeight;
+
+                const genSec = Math.max(0.05, (performance.now() - firstTokenAt) / 1000);
+                const liveTps = (tokenChunks / genSec).toFixed(1);
+                const totSec = ((performance.now() - t0) / 1000).toFixed(1);
+                roleEl.innerHTML = `${OC_SPINNER_SM}<span>ASSISTANT • ${totSec}s • ~${liveTps} tok/s</span>`;
+              }
+            } catch {}
+          }
+        }
+
+        const totalSec = ((performance.now() - t0) / 1000).toFixed(1);
+        const finalCount = usageTokens || tokenChunks;
+        const genWindow = firstTokenAt ? Math.max(0.05, (performance.now() - firstTokenAt) / 1000) : Math.max(0.1, (performance.now() - t0) / 1000);
+        const finalTps = finalCount > 0 ? (finalCount / genWindow).toFixed(1) : '';
+        if (!fullReply) fullReply = '(empty response)';
+        bodyEl.textContent = fullReply;
+        chatHistory.push({ role: 'assistant', content: fullReply });
+        roleEl.textContent = `ASSISTANT (${totalSec}s${finalTps ? ' • ' + finalTps + ' tok/s' : ''})`;
       } catch (e) {
-        pending.querySelector('.msg-body').textContent = 'ERROR: ' + e.message;
+        if (e && e.name === 'AbortError') {
+          const secs = ((performance.now() - t0) / 1000).toFixed(1);
+          if (fullReply) {
+            chatHistory.push({ role: 'assistant', content: fullReply });
+            roleEl.textContent = `ASSISTANT (${secs}s • STOPPED)`;
+          } else {
+            bodyEl.textContent = '(generation stopped)';
+            roleEl.textContent = `ASSISTANT (STOPPED)`;
+          }
+        } else {
+          bodyEl.textContent = 'ERROR: ' + e.message;
+          roleEl.textContent = 'ASSISTANT (ERROR)';
+        }
+      } finally {
+        clearInterval(tickId);
+        chatAbortCtrl = null;
+        setChatStreamingUI(false);
+        renderState();
       }
     }
     function appendChatBubble(role, text, isUser) {
       const box = document.getElementById('chatMessages');
       const div = document.createElement('div');
       div.className = 'msg ' + (isUser ? 'msg-user' : '');
-      div.innerHTML = `<div class="msg-role" style="display:flex;justify-content:space-between;align-items:center;"><span class="msg-role-txt">${esc(role)}</span><button class="btn btn-sm" type="button" style="min-width:46px;height:20px;font-size:9px;" onclick="navigator.clipboard && navigator.clipboard.writeText(this.closest('.msg').querySelector('.msg-body').textContent); toast('COPIED');">COPY</button></div><div class="msg-body" style="white-space:pre-wrap;">${esc(text)}</div>`;
+      div.innerHTML = `<div class="msg-role" style="display:flex;justify-content:space-between;align-items:center;"><span class="msg-role-txt">${esc(role)}</span><button class="btn btn-sm" type="button" style="min-width:62px;height:20px;font-size:9px;" onclick="flashCopyButton(this, this.closest('.msg').querySelector('.msg-body').textContent, 'COPIED')">${COPY_ICON_SVG}<span>COPY</span></button></div><div class="msg-body" style="white-space:pre-wrap;">${esc(text)}</div>`;
       box.appendChild(div);
       box.scrollTop = box.scrollHeight;
       return div;
@@ -2446,10 +3352,7 @@
       document.getElementById('chatSysRow').classList.toggle('hidden');
     });
     document.getElementById('chatOpenNativeUiBtn').addEventListener('click', () => {
-      if (!state) return;
-      const port = state.settings.coordinatorPort || 8080;
-      const host = (state.localNode && state.localNode.primaryIp) || '127.0.0.1';
-      window.open(`http://${host}:${port}/`, '_blank');
+      window.open(resolveActiveLlamaHttpBase() + '/', '_blank');
     });
     document.querySelectorAll('.chat-chip').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -2473,248 +3376,409 @@
       return str.length > maxLen ? str.slice(0, maxLen - 1) + '...' : str;
     }
 
+    function svgTopRoundedPath(x, y, w, h, r) {
+      const rr = Math.max(0, Math.min(r || 0, w / 2, h));
+      return `M ${x + rr} ${y} H ${x + w - rr} A ${rr} ${rr} 0 0 1 ${x + w} ${y + rr} V ${y + h} H ${x} V ${y + rr} A ${rr} ${rr} 0 0 1 ${x + rr} ${y} Z`;
+    }
+
+    function ensureTopologySkeleton(svg) {
+      if (svg.dataset.ready === '1') return;
+      svg.dataset.ready = '1';
+      svg.innerHTML = `
+        <defs>
+          <pattern id="topoGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+            <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#151519" stroke-width="1"/>
+          </pattern>
+          <radialGradient id="topoRadarGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#f4f4f5" stop-opacity="0.09"/>
+            <stop offset="48%" stop-color="#e4e4e7" stop-opacity="0.035"/>
+            <stop offset="100%" stop-color="#09090b" stop-opacity="0"/>
+          </radialGradient>
+          <marker id="arrowSolid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <polygon points="0,1 10,5 0,9" fill="#f4f4f5"/>
+          </marker>
+          <marker id="arrowMuted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <polygon points="0,1 10,5 0,9" fill="#52525b"/>
+          </marker>
+        </defs>
+        <rect id="topoBgRect" x="0" y="0" width="1120" height="244" fill="#09090b"/>
+        <rect id="topoGridRect" x="0" y="0" width="1120" height="244" fill="url(#topoGrid)"/>
+        <g id="topoAmbientLayer" class="topo-fade-layer" transform="translate(560, 122)">
+          <circle cx="0" cy="0" r="360" fill="url(#topoRadarGlow)"/>
+          <line x1="-470" y1="0" x2="-212" y2="0" stroke="#232329" stroke-width="1" stroke-dasharray="2,4"/>
+          <line x1="212" y1="0" x2="470" y2="0" stroke="#232329" stroke-width="1" stroke-dasharray="2,4"/>
+          <circle cx="0" cy="0" r="142" fill="none" stroke="#27272a" stroke-width="1" stroke-dasharray="3,5" vector-effect="non-scaling-stroke"/>
+          <circle cx="0" cy="0" r="242" fill="none" stroke="#222228" stroke-width="1" stroke-dasharray="3,6" vector-effect="non-scaling-stroke"/>
+          <circle cx="0" cy="0" r="342" fill="none" stroke="#1b1b21" stroke-width="1" stroke-dasharray="2,7" vector-effect="non-scaling-stroke"/>
+          <circle cx="0" cy="0" r="442" fill="none" stroke="#16161b" stroke-width="1" stroke-dasharray="2,8" vector-effect="non-scaling-stroke"/>
+          <circle cx="-242" cy="0" r="2" fill="#3f3f46"/>
+          <circle cx="242" cy="0" r="2" fill="#3f3f46"/>
+          <circle cx="-342" cy="0" r="2" fill="#27272a"/>
+          <circle cx="342" cy="0" r="2" fill="#27272a"/>
+          <circle cx="0" cy="0" r="96" fill="none" stroke="#f4f4f5" stroke-width="1.25" vector-effect="non-scaling-stroke" class="topo-ring-ambient"/>
+          <circle cx="0" cy="0" r="96" fill="none" stroke="#d4d4d8" stroke-width="1.1" vector-effect="non-scaling-stroke" class="topo-ring-ambient" style="animation-delay:1.4s;"/>
+          <circle cx="0" cy="0" r="96" fill="none" stroke="#a1a1aa" stroke-width="1.0" vector-effect="non-scaling-stroke" class="topo-ring-ambient" style="animation-delay:2.8s;"/>
+        </g>
+        <g id="topoLinksLayer" class="topo-fade-layer" style="opacity:0;"></g>
+        <g id="topoPrimaryCard" class="topo-glide-group" style="transform:translate(365px, 43px);"></g>
+        <g id="topoWorkersLayer" class="topo-fade-layer" style="opacity:0;"></g>
+        <g id="topoBurstLayer" data-cx="560" data-cy="122"></g>
+      `;
+    }
+
+    function svgEthBadge(x, y) {
+      return `
+        <g transform="translate(${x},${y})" fill="none" stroke="#f4f4f5" stroke-width="1.2">
+          <rect x="0.5" y="1" width="11" height="8" rx="1.2"/>
+          <path d="M3.2 9v2h5.6V9M3.8 3.6v2.2M6 3.6v2.2M8.2 3.6v2.2" stroke-linecap="round"/>
+        </g>`;
+    }
+
+    function svgTsBadge(x, y) {
+      return `
+        <g transform="translate(${x},${y})" fill="#e4e4e7">
+          <circle cx="2" cy="2" r="1.15" opacity="0.32"/><circle cx="6" cy="2" r="1.15" opacity="0.32"/><circle cx="10" cy="2" r="1.15" opacity="0.32"/>
+          <circle cx="2" cy="6" r="1.15"/><circle cx="6" cy="6" r="1.15"/><circle cx="10" cy="6" r="1.15"/>
+          <circle cx="2" cy="10" r="1.15" opacity="0.32"/><circle cx="6" cy="10" r="1.15"/><circle cx="10" cy="10" r="1.15" opacity="0.32"/>
+        </g>`;
+    }
+
     function renderTopologyGraph(state) {
       const svg = document.getElementById('topologySvg');
       if (!svg || !state) return;
+      ensureTopologySkeleton(svg);
+
       const loc = state.localNode || {};
       const plan = state.plan || {};
-      const workers = state.workers || [];
-      const allocs = plan.allocations || [];
-      const selModel = state.selectedModel || null;
-      const serving = !!state.coordinatorRunning;
-      const useMesh = plan.routingUsed === 'distributed-mesh';
+      const peers = state.workers || [];
+      const clusterCoord = state.clusterCoordinator || null;
+      const localRole = ((state.settings && state.settings.nodeRole) || 'coordinator').toLowerCase() === 'worker' ? 'worker' : 'coordinator';
+      const activePort = state.activeCoordinatorPort || (state.settings && state.settings.coordinatorPort) || 8080;
 
-      const totalNodes = 1 + workers.length;
+      const totalNodes = 1 + peers.length;
       const nodesEl = document.getElementById('topoNodesStat');
       const poolEl = document.getElementById('topoPoolStat');
       const modeEl = document.getElementById('topoModeStat');
       const coordSel = document.getElementById('topoCoordSelect');
+
+      const coordIsLocal = !!(clusterCoord && clusterCoord.nodeId === loc.nodeId);
+      const effectiveAllocs = coordIsLocal
+        ? (plan.allocations || [])
+        : ((clusterCoord && clusterCoord.activeAllocations) || plan.allocations || []);
+      const clusterServing = coordIsLocal ? !!state.coordinatorRunning : !!(clusterCoord && clusterCoord.coordinatorRunning);
+      const useMesh = effectiveAllocs.length > 1 || (coordIsLocal && plan.routingUsed === 'distributed-mesh');
+      const poolMb = plan.totalClusterMb || ([loc, ...peers].reduce((acc, n) => acc + (n.safeRpcMemoryMb || 0), 0));
+
       if (nodesEl) nodesEl.textContent = `NODES: ${totalNodes}`;
-      if (poolEl) poolEl.textContent = `POOL: ${plan.totalClusterMb || loc.safeRpcMemoryMb || 0} MB`;
+      if (poolEl) poolEl.textContent = `POOL: ${fmtGbFromMb(poolMb)}`;
       if (modeEl) {
-        modeEl.textContent = useMesh ? 'DISTRIBUTED' : 'LOCAL';
-        modeEl.className = 'topo-stat' + (serving && useMesh ? ' topo-stat-inv' : '');
+        modeEl.textContent = (peers.length > 0 && useMesh) ? 'DISTRIBUTED' : (localRole === 'worker' && peers.length === 0 ? 'WORKER' : 'LOCAL');
+        modeEl.className = 'topo-stat' + (clusterServing && useMesh ? ' topo-stat-inv' : '');
       }
+
       if (coordSel) {
-        const cSig = [loc.nodeName, ...workers.map(x => `${x.nodeName}:${x.primaryIp}:${x.agentPort}`)].join('|');
+        const selectedVal = !clusterCoord ? 'none' : (coordIsLocal ? 'local' : (clusterCoord.primaryIp || clusterCoord.tailscaleIp || 'local'));
+        const cSig = [selectedVal, loc.nodeName, localRole, ...peers.map(x => `${x.nodeName}:${x.primaryIp}:${x.agentPort}:${x.nodeRole}`)].join('|');
         if (coordSel.dataset.sig !== cSig) {
           coordSel.dataset.sig = cSig;
-          let opts = `<option value="local" selected>COORDINATOR: ${esc(loc.nodeName || 'LOCAL')} (THIS PC)</option>`;
-          workers.forEach(w => {
+          let opts = '';
+          if (!clusterCoord) {
+            opts += `<option value="none" selected>COORDINATOR: NONE (ALL WORKERS)</option>`;
+          }
+          opts += `<option value="local" ${selectedVal === 'local' ? 'selected' : ''}>COORDINATOR: ${esc(loc.nodeName || 'LOCAL')} (THIS DEVICE)</option>`;
+          peers.forEach(w => {
             if (!w.isRawRpcOnly && w.agentPort > 0) {
               const host = w.primaryIp || w.tailscaleIp;
-              opts += `<option value="${esc(host)}">SWITCH TO: ${esc(w.nodeName)} (${esc(host)})</option>`;
+              opts += `<option value="${esc(host)}" ${selectedVal === host ? 'selected' : ''}>COORDINATOR: ${esc(w.nodeName)} (${esc(host)})</option>`;
             }
           });
           coordSel.innerHTML = opts;
         }
       }
 
+      // Build unified worker list for mesh mode: every node except clusterCoord!
+      const meshWorkers = [];
+      if (peers.length > 0) {
+        if (!coordIsLocal) {
+          meshWorkers.push({ ...loc, isLocalSelf: true, rpcPortReachable: !!(state.workerRunning && loc.rpcPortReachable) });
+        }
+        peers.forEach(p => {
+          if (!clusterCoord || p.nodeId !== clusterCoord.nodeId) {
+            meshWorkers.push({ ...p, isLocalSelf: false });
+          }
+        });
+      }
+
+      const W = 1120;
+      const cW = 390, cH = 158;
+      const wX = 682, wW = 390, wH = 116;
+      const workerCount = Math.max(1, meshWorkers.length);
+      const H = peers.length === 0 ? 244 : Math.max(244, workerCount * (wH + 18) + 34);
+      const midY = H / 2;
+
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      document.getElementById('topoBgRect').setAttribute('height', String(H));
+      document.getElementById('topoGridRect').setAttribute('height', String(H));
+
+      const ambLayer = document.getElementById('topoAmbientLayer');
+      const linksLayer = document.getElementById('topoLinksLayer');
+      const primGroup = document.getElementById('topoPrimaryCard');
+      const workersLayer = document.getElementById('topoWorkersLayer');
+      const burstLayer = document.getElementById('topoBurstLayer');
+
+      const alone = peers.length === 0;
+      const primX = alone ? Math.round((W - cW) / 2) : 48;
+      const primY = Math.round(midY - cH / 2);
+
+      const radarSp = document.getElementById('topoRadarSpinner');
+      if (radarSp) radarSp.classList.toggle('hidden', !alone && !activeScanRunning);
+
+      ambLayer.setAttribute('transform', `translate(${W / 2}, ${midY})`);
+      ambLayer.style.opacity = alone ? '1' : '0';
+      primGroup.style.transform = `translate(${primX}px, ${primY}px)`;
+      burstLayer.dataset.cx = String(primX + cW / 2);
+      burstLayer.dataset.cy = String(midY);
+
       const sig = JSON.stringify({
-        serving, useMesh,
-        m: selModel ? selModel.fileName : '',
-        fit: plan.fitLevel, sc: plan.fitScore, tps: plan.estimatedTps, pct: plan.memUtilizationPct,
-        loc: [loc.nodeName, loc.primaryIp, loc.safeRpcMemoryMb, loc.gpuSummary, state.settings && state.settings.coordinatorPort],
-        allocs: allocs.map(a => [a.endpoint, a.contributedMb, a.splitPercent]),
-        w: workers.map(x => [x.nodeName, x.primaryIp, x.rpcPort, x.rpcPortReachable, x.safeRpcMemoryMb, Math.round((x.latencyMs || 0) * 2) / 2])
+        alone, localRole, clusterServing, useMesh, activePort,
+        cc: clusterCoord ? [clusterCoord.nodeId, clusterCoord.nodeName, clusterCoord.primaryIp, clusterCoord.directEthernetIp, clusterCoord.coordinatorRunning, clusterCoord.coordinatorPort, clusterCoord.activeModelName] : null,
+        loc: [loc.nodeName, loc.primaryIp, loc.directEthernetIp, loc.tailscaleIp, loc.safeRpcMemoryMb, loc.gpuSummary, state.workerRunning, loc.rpcPortReachable],
+        allocs: effectiveAllocs.map(a => [a.endpoint, a.contributedMb, a.splitPercent]),
+        mw: meshWorkers.map(x => [x.nodeId, x.nodeName, x.primaryIp, x.linkType, x.rpcPort, x.rpcPortReachable, x.safeRpcMemoryMb, Math.round((x.latencyMs || 0) * 2) / 2, x.isLocalSelf])
       });
       if (svg.dataset.sig === sig) return;
       svg.dataset.sig = sig;
 
-      const W = 1120;
-      const rowH = 114;
-      const workerCount = Math.max(1, workers.length);
-      const H = Math.max(240, workerCount * rowH + 46);
-      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-
-      const midY = H / 2;
-      const coordAlloc = allocs.find(a => a.endpoint === 'local') || { contributedMb: loc.safeRpcMemoryMb || 0, splitPercent: 100 };
-      const parts = [];
-
-      parts.push(`
-        <defs>
-          <pattern id="topoGrid" width="24" height="24" patternUnits="userSpaceOnUse">
-            <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#141414" stroke-width="1"/>
-          </pattern>
-          <marker id="arrowSolid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-            <polygon points="0,1 10,5 0,9" fill="#ffffff"/>
-          </marker>
-          <marker id="arrowMuted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-            <polygon points="0,1 10,5 0,9" fill="#555555"/>
-          </marker>
-        </defs>
-        <rect x="0" y="0" width="${W}" height="${H}" fill="#000000"/>
-        <rect x="0" y="0" width="${W}" height="${H}" fill="url(#topoGrid)"/>
-      `);
-
-      // Active model summary in footer line (not a fake node in the machine graph)
-      const sumEl = document.getElementById('topoSummaryLine');
-      if (sumEl) {
-        const mTxt = selModel ? `${selModel.fileName} (${selModel.sizeGb} GB ${selModel.quantization})` : 'NO MODEL SELECTED';
-        const fitTxt = plan.fitScore ? `${plan.fitLevel || 'READY'} ${plan.fitScore}/100 // EST ~${plan.estimatedTps || 0} TOK/S` : (plan.fitLevel || 'READY');
-        sumEl.textContent = `MODEL: ${mTxt}  //  ${fitTxt}  //  CLICK ANY WORKER NODE TO TOGGLE RPC`;
-      }
-
-      // Column 1: Coordinator Hub Node (physical machine, primary visual weight)
-      const cX = 48, cW = 390, cH = 158, cY = midY - cH / 2;
-      const cPort = state.settings ? state.settings.coordinatorPort : 8080;
-      const cBorder = serving ? '#ffffff' : '#666666';
-      const cPct = Math.min(100, Math.max(0, coordAlloc.splitPercent || 0));
-      const cBarW = Math.round(((cW - 24) * cPct) / 100);
-
-      const svgTsIcon = (x, y) => `
-        <g transform="translate(${x},${y})" fill="#e4e4e7">
-          <circle cx="2" cy="2" r="1.15" opacity="0.32"/><circle cx="6" cy="2" r="1.15" opacity="0.32"/><circle cx="10" cy="2" r="1.15" opacity="0.32"/>
-          <circle cx="2" cy="6" r="1.15"/><circle cx="6" cy="6" r="1.15"/><circle cx="10" cy="6" r="1.15"/>
-          <circle cx="2" cy="10" r="1.15" opacity="0.32"/><circle cx="6" cy="10" r="1.15"/><circle cx="10" cy="10" r="1.15" opacity="0.32"/>
-        </g>`;
-
-      parts.push(`
-        <g>
-          <rect x="${cX - 3}" y="${cY - 3}" width="${cW + 6}" height="${cH + 6}" fill="none" stroke="${serving ? '#444444' : '#1f1f1f'}" stroke-width="1"/>
-          <rect x="${cX}" y="${cY}" width="${cW}" height="${cH}" fill="#0a0a0a" stroke="${cBorder}" stroke-width="${serving ? '2' : '1.4'}"/>
-          <rect x="${cX}" y="${cY}" width="${cW}" height="26" fill="${serving ? '#ffffff' : '#141414'}" stroke="${cBorder}" stroke-width="1"/>
-          <text x="${cX + 12}" y="${cY + 17}" fill="${serving ? '#000000' : '#ffffff'}" font-size="10" font-weight="700">COORDINATOR // HUB</text>
-          <text x="${cX + cW - 12}" y="${cY + 17}" fill="${serving ? '#000000' : '#888888'}" font-size="10" font-weight="700" text-anchor="end">${serving ? 'SERVING :' + cPort : 'STANDBY :' + cPort}</text>
-          <text x="${cX + 12}" y="${cY + 52}" fill="#ffffff" font-size="15" font-weight="700">${svgEsc(truncTxt(loc.nodeName || 'LOCAL', 26))}</text>
-          ${loc.tailscaleIp ? `${svgTsIcon(cX + cW - 116, cY + 40)}<text x="${cX + cW - 98}" y="${cY + 50}" fill="#a1a1aa" font-size="9.5">${svgEsc(loc.tailscaleIp)}</text>` : ''}
-          <text x="${cX + 12}" y="${cY + 72}" fill="#888888" font-size="10">${svgEsc(loc.primaryIp || '127.0.0.1')}  |  ${svgEsc(truncTxt(loc.gpuSummary || 'CPU', 32))}</text>
-          <text x="${cX + 12}" y="${cY + 94}" fill="#888888" font-size="10">LOCAL TENSOR SLICE</text>
-          <text x="${cX + cW - 12}" y="${cY + 94}" fill="#ffffff" font-size="10" font-weight="700" text-anchor="end">${coordAlloc.contributedMb || 0} MB (${cPct.toFixed(1)}%)</text>
-          <rect x="${cX + 12}" y="${cY + 103}" width="${cW - 24}" height="8" fill="#000000" stroke="#444444" stroke-width="1"/>
-          <rect x="${cX + 12}" y="${cY + 103}" width="${cBarW}" height="8" fill="#ffffff"/>
-          <text x="${cX + 12}" y="${cY + 132}" fill="#888888" font-size="10">POOL: ${plan.totalClusterMb || 0} MB  |  USED: ${(plan.memUtilizationPct || 0).toFixed(1)}%</text>
-          <text x="${cX + 12}" y="${cY + 148}" fill="#666666" font-size="9">OPENAI API: http://${svgEsc(loc.primaryIp || '127.0.0.1')}:${cPort}/v1</text>
-        </g>
-      `);
-
-      // Column 2: Worker Nodes (physical machines, matching visual hierarchy)
-      const wX = 682, wW = 390, wH = 112;
-      if (workers.length === 0) {
-        const wy = midY - 82;
-        const rCx = wX + 76, rCy = midY, rR = 54;
-        parts.push(`
-          <line x1="${cX + cW}" y1="${midY}" x2="${wX - 2}" y2="${midY}" stroke="#333333" stroke-width="1.2" stroke-dasharray="4,4" marker-end="url(#arrowMuted)"/>
-          <rect x="${wX}" y="${wy}" width="${wW}" height="164" fill="#050505" stroke="#333333" stroke-width="1"/>
-          <g>
-            <circle cx="${rCx}" cy="${rCy}" r="${rR}" fill="#000000" stroke="#333333" stroke-width="1"/>
-            <circle cx="${rCx}" cy="${rCy}" r="36" fill="none" stroke="#1e1e1e" stroke-width="1"/>
-            <circle cx="${rCx}" cy="${rCy}" r="18" fill="none" stroke="#1e1e1e" stroke-width="1"/>
-            <line x1="${rCx - rR}" y1="${rCy}" x2="${rCx + rR}" y2="${rCy}" stroke="#1a1a1a" stroke-width="1"/>
-            <line x1="${rCx}" y1="${rCy - rR}" x2="${rCx}" y2="${rCy + rR}" stroke="#1a1a1a" stroke-width="1"/>
-            <g class="radar-sweep">
-              <path d="M ${rCx} ${rCy} L ${rCx} ${rCy - rR} A ${rR} ${rR} 0 0 1 ${rCx + 42} ${rCy - 34} Z" fill="#ffffff" fill-opacity="0.16"/>
-              <line x1="${rCx}" y1="${rCy}" x2="${rCx}" y2="${rCy - rR}" stroke="#ffffff" stroke-width="1.4"/>
-            </g>
-            <circle cx="${rCx}" cy="${rCy}" r="2.5" fill="#ffffff"/>
+      // Primary Card Content (drawn in 0..cW, 0..cH local coordinates so CSS transform glides smoothly!)
+      // Header bar uses square 90-degree bottom corners flush with the outer frame (no inward corner gaps).
+      if (alone && localRole === 'worker') {
+        const wLive = !!(state.workerRunning && loc.rpcPortReachable);
+        const bdr = wLive ? '#f4f4f5' : '#52525b';
+        const sw = wLive ? 1.6 : 1.2;
+        const ethNote = loc.directEthernetIp ? `Direct Eth ${loc.directEthernetIp} + LAN` : 'LAN & Tailscale';
+        primGroup.innerHTML = `
+          <rect x="0" y="0" width="${cW}" height="${cH}" rx="4" fill="#111114" stroke="${bdr}" stroke-width="${sw}"/>
+          <path class="topo-card-hdr" d="${svgTopRoundedPath(0.6, 0.6, cW - 1.2, 27.4, 3.4)}" fill="${wLive ? '#18181b' : '#141418'}"/>
+          <line x1="0.6" y1="28" x2="${cW - 0.6}" y2="28" stroke="${bdr}" stroke-width="1"/>
+          <circle cx="14" cy="14" r="4" fill="${wLive ? '#22c55e' : '#71717a'}"/>
+          <text x="25" y="18" fill="#f4f4f5" font-size="10.5" font-weight="700" class="topo-mono">RPC WORKER // THIS DEVICE</text>
+          <text x="${cW - 12}" y="18" fill="${wLive ? '#f4f4f5' : '#a1a1aa'}" font-size="10.5" font-weight="700" text-anchor="end" class="topo-mono">${wLive ? 'ONLINE :' + loc.rpcPort : 'STANDBY :' + loc.rpcPort}</text>
+          <text x="14" y="56" fill="#f4f4f5" font-size="18" font-weight="700">${svgEsc(truncTxt(loc.nodeName || 'WORKER', 22))}</text>
+          <rect x="${cW - 54}" y="40" width="40" height="18" rx="3" fill="#f4f4f5"/>
+          <text x="${cW - 34}" y="53" fill="#09090b" font-size="9.5" font-weight="700" text-anchor="middle" class="topo-mono">YOU</text>
+          <text x="14" y="77" fill="#a1a1aa" font-size="11.5" class="topo-mono">${svgEsc(loc.primaryIp || '127.0.0.1')}:${loc.rpcPort}  •  ${svgEsc(truncTxt(loc.gpuSummary || 'CPU', 24))}</text>
+          ${loc.directEthernetIp ? `${svgEthBadge(cW - (loc.tailscaleIp ? 44 : 26), 67)}` : ''}
+          ${loc.tailscaleIp ? `${svgTsBadge(cW - 26, 67)}` : ''}
+          <text x="14" y="102" fill="#a1a1aa" font-size="11">DONATED RAM BUDGET</text>
+          <text x="${cW - 14}" y="102" fill="#f4f4f5" font-size="11.5" font-weight="700" text-anchor="end" class="topo-mono">${svgEsc(fmtGbFromMb(loc.safeRpcMemoryMb))}</text>
+          <rect x="14" y="110" width="${cW - 28}" height="8" rx="2" fill="#09090b" stroke="#3f3f46" stroke-width="1"/>
+          <rect x="14" y="110" width="${wLive ? cW - 28 : 0}" height="8" rx="2" fill="#f4f4f5"/>
+          <text x="14" y="142" fill="#a1a1aa" font-size="11">${wLive ? 'Broadcasting on ' + svgEsc(ethNote) + ' — waiting for Coordinator' : 'Click Start RPC Worker below to advertise on ' + svgEsc(ethNote)}</text>
+        `;
+      } else if (!clusterCoord) {
+        primGroup.innerHTML = `
+          <rect x="0" y="0" width="${cW}" height="${cH}" rx="4" fill="#111114" stroke="#52525b" stroke-width="1.2" stroke-dasharray="5,4"/>
+          <text x="${cW / 2}" y="66" fill="#f4f4f5" font-size="15" font-weight="700" text-anchor="middle">No Coordinator Assigned</text>
+          <text x="${cW / 2}" y="90" fill="#a1a1aa" font-size="12" text-anchor="middle">All detected nodes are currently in Worker mode.</text>
+          <g style="cursor:pointer;" onclick="setDeviceRole('coordinator', '', false)">
+            <rect x="${cW / 2 - 96}" y="108" width="192" height="28" rx="4" fill="#f4f4f5"/>
+            <text x="${cW / 2}" y="126" fill="#09090b" font-size="11" font-weight="700" text-anchor="middle" class="topo-mono">MAKE THIS DEVICE COORDINATOR</text>
           </g>
-          <text x="${wX + 152}" y="${wy + 56}" fill="#ffffff" font-size="11" font-weight="700">SCANNING FOR NODES...</text>
-          <text x="${wX + 152}" y="${wy + 78}" fill="#888888" font-size="10">Listening on LAN &amp; Tailscale</text>
-          <text x="${wX + 152}" y="${wy + 98}" fill="#666666" font-size="10">Run "llamamesh join" on a 2nd PC</text>
-          <text x="${wX + 152}" y="${wy + 118}" fill="#555555" font-size="9">UDP :50051  |  RPC :50052</text>
-        `);
+        `;
       } else {
-        const totalStackH = workers.length * wH + (workers.length - 1) * 18;
-        const startY = Math.max(20, (H - totalStackH) / 2);
-        workers.forEach((w, idx) => {
-          const wy = startY + idx * (wH + 18);
-          const wCenterY = wy + wH / 2;
-          const ep = `${w.primaryIp || w.tailscaleIp}:${w.rpcPort}`;
-          const alloc = allocs.find(a => a.endpoint === ep);
-          const activeLink = !!(useMesh && w.rpcPortReachable && alloc);
-          const slicePct = alloc ? alloc.splitPercent : 0;
-          const sliceMb = alloc ? alloc.contributedMb : (w.safeRpcMemoryMb || 0);
-          const wBarW = Math.round(((wW - 24) * Math.min(100, slicePct)) / 100);
-          const latTxt = (w.latencyMs != null && w.latencyMs >= 0) ? `${Number(w.latencyMs).toFixed(1)} ms` : '-- ms';
-          const linkStroke = activeLink ? '#ffffff' : '#555555';
-          const midX = (cX + cW + wX) / 2;
-          const pathD = `M ${cX + cW} ${midY} L ${cX + cW + 26} ${midY} L ${cX + cW + 26} ${wCenterY} L ${wX - 2} ${wCenterY}`;
-          const edgeLabel = activeLink ? `RPC ${latTxt} // ${slicePct.toFixed(1)}%` : `${w.rpcPortReachable ? 'READY' : 'IDLE'} // ${latTxt}`;
+        const cNode = coordIsLocal ? loc : clusterCoord;
+        const cPort = coordIsLocal ? activePort : (clusterCoord.coordinatorPort || 8080);
+        const cServing = coordIsLocal ? !!state.coordinatorRunning : !!clusterCoord.coordinatorRunning;
+        const cEpMatch = `${cNode.primaryIp}:${cNode.rpcPort}`;
+        const coordAlloc = effectiveAllocs.find(a => a.endpoint === 'local' || a.endpoint === cEpMatch)
+          || { contributedMb: cNode.safeRpcMemoryMb || 0, splitPercent: alone ? 100 : 50 };
+        const cPct = Math.min(100, Math.max(0, coordAlloc.splitPercent || 0));
+        const cBarW = Math.round(((cW - 28) * cPct) / 100);
+        const bdr = cServing ? '#f4f4f5' : '#52525b';
+        const sw = cServing ? 1.6 : 1.25;
+        const mLabel = coordIsLocal
+          ? (state.selectedModel ? (state.selectedModel.fileName || '').replace(/\.gguf$/i, '') : 'No model selected')
+          : ((clusterCoord.activeModelName || 'Standby').replace(/\.gguf$/i, ''));
+        const aloneNetTxt = cNode.directEthernetIp
+          ? `Listening on Direct Eth (${cNode.directEthernetIp}), LAN & Tailscale...`
+          : 'Listening on LAN, Direct Ethernet & Tailscale...';
 
-          parts.push(`
-            <path d="${pathD}" fill="none" stroke="${linkStroke}" stroke-width="${activeLink ? '1.8' : '1.2'}" ${activeLink ? '' : 'stroke-dasharray="5,4"'} marker-end="url(#${activeLink ? 'arrowSolid' : 'arrowMuted'})"/>
-            <rect x="${midX - 68}" y="${wCenterY - 11}" width="136" height="22" fill="#000000" stroke="${linkStroke}" stroke-width="1"/>
-            <text x="${midX}" y="${wCenterY + 3}" fill="${activeLink ? '#ffffff' : '#888888'}" font-size="9" font-weight="700" text-anchor="middle">${svgEsc(edgeLabel)}</text>
-          `);
-
-          const hostIp = w.primaryIp || w.tailscaleIp;
-          const canManage = !w.isRawRpcOnly && w.agentPort > 0;
-          const clickAttr = canManage
-            ? `class="topo-node-click" onclick="remoteWorker('${esc(hostIp)}', ${w.agentPort}, ${!w.rpcPortReachable})"`
-            : '';
-
-          parts.push(`
-            <g>
-              <g ${clickAttr}>
-                <rect class="topo-box" x="${wX}" y="${wy}" width="${wW}" height="${wH}" fill="#0a0a0a" stroke="${activeLink ? '#ffffff' : '#555555'}" stroke-width="${activeLink ? '1.8' : '1.2'}" ${activeLink ? '' : 'stroke-dasharray="4,3"'}/>
-                <rect x="${wX}" y="${wy}" width="${wW}" height="24" fill="${w.rpcPortReachable ? '#181818' : '#0f0f0f'}" stroke="${activeLink ? '#ffffff' : '#444444'}" stroke-width="1"/>
-                <text x="${wX + 12}" y="${wy + 16}" fill="#ffffff" font-size="12" font-weight="700">${svgEsc(truncTxt(w.nodeName, 22))}</text>
-                <rect x="${wX + wW - 82}" y="${wy + 4}" width="72" height="16" fill="${w.rpcPortReachable ? '#ffffff' : '#000000'}" stroke="#ffffff" stroke-width="1"/>
-                <text x="${wX + wW - 46}" y="${wy + 15}" fill="${w.rpcPortReachable ? '#000000' : '#ffffff'}" font-size="9" font-weight="700" text-anchor="middle">${w.rpcPortReachable ? 'RPC READY' : 'IDLE'}</text>
-                <text x="${wX + 12}" y="${wy + 44}" fill="#888888" font-size="10">${svgEsc(ep)}  |  ${svgEsc(w.platformTag || 'node')}</text>
-                ${w.tailscaleIp ? `${svgTsIcon(wX + wW - 24, wy + 34)}` : ''}
-                <text x="${wX + 12}" y="${wy + 64}" fill="#888888" font-size="10">TENSOR SLICE</text>
-                <text x="${wX + wW - 12}" y="${wy + 64}" fill="#ffffff" font-size="10" font-weight="700" text-anchor="end">${sliceMb} MB (${slicePct.toFixed(1)}%)</text>
-                <rect x="${wX + 12}" y="${wy + 72}" width="${wW - 24}" height="8" fill="#000000" stroke="#444444" stroke-width="1"/>
-                <rect x="${wX + 12}" y="${wy + 72}" width="${wBarW}" height="8" fill="${activeLink ? '#ffffff' : '#555555'}"/>
-                <text x="${wX + 12}" y="${wy + 99}" fill="#666666" font-size="9">LATENCY: ${svgEsc(latTxt)}  |  CLICK CARD TO ${w.rpcPortReachable ? 'STOP' : 'START'} RPC</text>
-              </g>
-              ${canManage ? `
-              <g style="cursor:pointer;" onclick="event.stopPropagation(); switchCoordinatorTo('${esc(hostIp)}', '${esc(w.nodeName)}');">
-                <rect x="${wX + wW - 118}" y="${wy + 86}" width="106" height="18" fill="#000000" stroke="#666666" stroke-width="1"/>
-                <text x="${wX + wW - 65}" y="${wy + 98}" fill="#ffffff" font-size="8.5" font-weight="700" text-anchor="middle">MAKE COORDINATOR</text>
-              </g>` : ''}
-            </g>
-          `);
-        });
+        primGroup.innerHTML = `
+          <rect x="0" y="0" width="${cW}" height="${cH}" rx="4" fill="#111114" stroke="${bdr}" stroke-width="${sw}"/>
+          <path class="topo-card-hdr" d="${svgTopRoundedPath(0.6, 0.6, cW - 1.2, 27.4, 3.4)}" fill="${cServing ? '#f4f4f5' : '#18181b'}"/>
+          <line x1="0.6" y1="28" x2="${cW - 0.6}" y2="28" stroke="${bdr}" stroke-width="1"/>
+          <circle cx="14" cy="14" r="4" fill="${cServing ? '#16a34a' : '#71717a'}"/>
+          <text x="25" y="18" fill="${cServing ? '#09090b' : '#f4f4f5'}" font-size="10.5" font-weight="700" class="topo-mono">COORDINATOR // HUB</text>
+          <text x="${cW - 12}" y="18" fill="${cServing ? '#09090b' : '#a1a1aa'}" font-size="10.5" font-weight="700" text-anchor="end" class="topo-mono">${cServing ? 'SERVING :' + cPort : 'STANDBY :' + cPort}</text>
+          <text x="14" y="56" fill="#f4f4f5" font-size="18" font-weight="700">${svgEsc(truncTxt(cNode.nodeName || 'COORDINATOR', 21))}</text>
+          ${coordIsLocal ? `<rect x="${cW - 54}" y="40" width="40" height="18" rx="3" fill="#f4f4f5"/><text x="${cW - 34}" y="53" fill="#09090b" font-size="9.5" font-weight="700" text-anchor="middle" class="topo-mono">YOU</text>` : ''}
+          <text x="14" y="77" fill="#a1a1aa" font-size="11.5" class="topo-mono">${svgEsc(cNode.primaryIp || '127.0.0.1')}  •  ${svgEsc(truncTxt(cNode.gpuSummary || 'CPU', 25))}</text>
+          ${cNode.directEthernetIp ? `${svgEthBadge(cW - (cNode.tailscaleIp ? 44 : 26), 67)}` : ''}
+          ${cNode.tailscaleIp ? `${svgTsBadge(cW - 26, 67)}` : ''}
+          <text x="14" y="101" fill="#a1a1aa" font-size="11">COMPUTE SLICE</text>
+          <text x="${cW - 14}" y="101" fill="#f4f4f5" font-size="11.5" font-weight="700" text-anchor="end" class="topo-mono">${svgEsc(fmtGbFromMb(coordAlloc.contributedMb))} (${cPct.toFixed(1)}%)</text>
+          <rect x="14" y="109" width="${cW - 28}" height="8" rx="2" fill="#09090b" stroke="#3f3f46" stroke-width="1"/>
+          <rect x="14" y="109" width="${cBarW}" height="8" rx="2" fill="#f4f4f5"/>
+          <text x="14" y="141" fill="#a1a1aa" font-size="11">${alone ? svgEsc(aloneNetTxt) : svgEsc(truncTxt(mLabel, 30)) + '  •  API :' + cPort + '/v1'}</text>
+        `;
       }
 
-      // Layer for 1-shot RESCAN radar pulse ring centered on the Coordinator Hub
-      parts.push(`<g id="topoPulseLayer" data-cx="${cX + cW / 2}" data-cy="${midY}"></g>`);
-      svg.innerHTML = parts.join('');
+      if (alone) {
+        linksLayer.style.opacity = '0';
+        workersLayer.style.opacity = '0';
+        linksLayer.innerHTML = '';
+        workersLayer.innerHTML = '';
+        return;
+      }
+
+      // Render Mesh Edges & Worker Cards (column 2)
+      const totalStackH = meshWorkers.length * wH + (meshWorkers.length - 1) * 18;
+      const startY = Math.max(16, Math.round((H - totalStackH) / 2));
+      const linkParts = [];
+      const workerParts = [];
+
+      meshWorkers.forEach((w, idx) => {
+        const wy = startY + idx * (wH + 18);
+        const wCenterY = wy + wH / 2;
+        const hostIp = w.primaryIp || w.tailscaleIp;
+        const ep = `${hostIp}:${w.rpcPort}`;
+        const alloc = effectiveAllocs.find(a => a.endpoint === ep || (w.tailscaleIp && a.endpoint === `${w.tailscaleIp}:${w.rpcPort}`));
+        const activeLink = !!(useMesh && w.rpcPortReachable && alloc);
+        const isDirectEth = w.linkType === 'direct-ethernet';
+        const slicePct = alloc ? alloc.splitPercent : 0;
+        const sliceMb = alloc ? alloc.contributedMb : (w.safeRpcMemoryMb || 0);
+        const wBarW = Math.round(((wW - 28) * Math.min(100, slicePct)) / 100);
+        const latTxt = w.isLocalSelf ? 'local' : ((w.latencyMs != null && w.latencyMs >= 0) ? `${Number(w.latencyMs).toFixed(1)} ms` : '--');
+        const linkStroke = activeLink ? '#f4f4f5' : '#52525b';
+        const midX = Math.round((48 + cW + wX) / 2);
+        const pathD = `M ${48 + cW} ${midY} L ${48 + cW + 28} ${midY} L ${48 + cW + 28} ${wCenterY} L ${wX - 2} ${wCenterY}`;
+        const linkPrefix = isDirectEth ? 'DIRECT ETH' : 'RPC';
+        const edgeLabel = activeLink ? `${linkPrefix} ${latTxt} • ${slicePct.toFixed(0)}%` : `${isDirectEth ? 'ETH ' : ''}${w.rpcPortReachable ? 'READY' : 'IDLE'} • ${latTxt}`;
+        const pillW = isDirectEth ? 164 : 138;
+
+        linkParts.push(`
+          <path d="${pathD}" fill="none" stroke="${linkStroke}" stroke-width="${activeLink ? '1.8' : '1.2'}" ${activeLink ? '' : 'stroke-dasharray="5,4"'} marker-end="url(#${activeLink ? 'arrowSolid' : 'arrowMuted'})"/>
+          <rect x="${midX - pillW / 2}" y="${wCenterY - 11}" width="${pillW}" height="22" rx="4" fill="#09090b" stroke="${linkStroke}" stroke-width="1"/>
+          <text x="${midX}" y="${wCenterY + 3.5}" fill="${activeLink ? '#f4f4f5' : '#a1a1aa'}" font-size="10" font-weight="700" text-anchor="middle" class="topo-mono">${svgEsc(edgeLabel)}</text>
+        `);
+
+        const canRemoteManage = !w.isLocalSelf && !w.isRawRpcOnly && w.agentPort > 0;
+        const clickAttr = w.isLocalSelf
+          ? `class="topo-node-click" onclick="document.getElementById('toggleWorkerBtn').click()"`
+          : (canRemoteManage ? `class="topo-node-click" onclick="remoteWorker('${esc(hostIp)}', ${w.agentPort}, ${!w.rpcPortReachable})"` : '');
+        const wBorder = activeLink ? '#f4f4f5' : '#52525b';
+
+        workerParts.push(`
+          <g class="topo-worker-enter">
+            <g ${clickAttr}>
+              <rect class="topo-box" x="${wX}" y="${wy}" width="${wW}" height="${wH}" rx="4" fill="#111114" stroke="${wBorder}" stroke-width="${activeLink ? '1.6' : '1.2'}" ${w.rpcPortReachable ? '' : 'stroke-dasharray="4,3"'}/>
+              <path class="topo-card-hdr" d="${svgTopRoundedPath(wX + 0.6, wy + 0.6, wW - 1.2, 25.4, 3.4)}" fill="${w.rpcPortReachable ? '#18181b' : '#141418'}"/>
+              <line x1="${wX + 0.6}" y1="${wy + 26}" x2="${wX + wW - 0.6}" y2="${wy + 26}" stroke="${activeLink ? '#f4f4f5' : '#3f3f46'}" stroke-width="1"/>
+              <circle cx="${wX + 13}" cy="${wy + 13}" r="3.8" fill="${w.rpcPortReachable ? '#22c55e' : '#71717a'}"/>
+              <text x="${wX + 23}" y="${wy + 17}" fill="#f4f4f5" font-size="13.5" font-weight="700">${svgEsc(truncTxt(w.nodeName, 19))}</text>
+              ${w.isLocalSelf ? `<rect x="${wX + wW - 128}" y="${wy + 4}" width="36" height="17" rx="3" fill="#f4f4f5"/><text x="${wX + wW - 110}" y="${wy + 16}" fill="#09090b" font-size="9" font-weight="700" text-anchor="middle" class="topo-mono">YOU</text>` : ''}
+              <rect x="${wX + wW - 86}" y="${wy + 4}" width="76" height="17" rx="3" fill="${w.rpcPortReachable ? '#f4f4f5' : '#09090b'}" stroke="${w.rpcPortReachable ? '#f4f4f5' : '#52525b'}" stroke-width="1"/>
+              <text x="${wX + wW - 48}" y="${wy + 16}" fill="${w.rpcPortReachable ? '#09090b' : '#a1a1aa'}" font-size="9.5" font-weight="700" text-anchor="middle" class="topo-mono">${w.rpcPortReachable ? 'RPC READY' : 'STOPPED'}</text>
+              <text x="${wX + 13}" y="${wy + 46}" fill="#a1a1aa" font-size="11" class="topo-mono">${svgEsc(ep)}  •  ${svgEsc(w.platformTag || 'worker')}</text>
+              ${isDirectEth ? `${svgEthBadge(wX + wW - (w.tailscaleIp ? 43 : 25), wy + 36)}` : ''}
+              ${w.tailscaleIp ? `${svgTsBadge(wX + wW - 25, wy + 36)}` : ''}
+              <text x="${wX + 13}" y="${wy + 67}" fill="#a1a1aa" font-size="10.5">TENSOR SLICE</text>
+              <text x="${wX + wW - 13}" y="${wy + 67}" fill="#f4f4f5" font-size="11" font-weight="700" text-anchor="end" class="topo-mono">${svgEsc(fmtGbFromMb(sliceMb))} (${slicePct.toFixed(1)}%)</text>
+              <rect x="${wX + 13}" y="${wy + 74}" width="${wW - 26}" height="7" rx="2" fill="#09090b" stroke="#3f3f46" stroke-width="1"/>
+              <rect x="${wX + 13}" y="${wy + 74}" width="${wBarW}" height="7" rx="2" fill="${activeLink ? '#f4f4f5' : '#71717a'}"/>
+              <text x="${wX + 13}" y="${wy + 102}" fill="#71717a" font-size="10">${w.isLocalSelf || canRemoteManage ? `Click card to ${w.rpcPortReachable ? 'stop' : 'start'} RPC` : `Latency: ${svgEsc(latTxt)}`}</text>
+            </g>
+            ${(w.isLocalSelf || canRemoteManage) ? `
+            <g style="cursor:pointer;" onclick="event.stopPropagation(); ${w.isLocalSelf ? `setDeviceRole('coordinator', '', false)` : `switchCoordinatorTo('${esc(hostIp)}', '${esc(w.nodeName)}')`};">
+              <rect x="${wX + wW - 126}" y="${wy + 90}" width="114" height="19" rx="3" fill="#09090b" stroke="#52525b" stroke-width="1"/>
+              <text x="${wX + wW - 69}" y="${wy + 103}" fill="#e4e4e7" font-size="9" font-weight="700" text-anchor="middle" class="topo-mono">MAKE COORDINATOR</text>
+            </g>` : ''}
+          </g>
+        `);
+      });
+
+      linksLayer.innerHTML = linkParts.join('');
+      workersLayer.innerHTML = workerParts.join('');
+      linksLayer.style.opacity = '1';
+      workersLayer.style.opacity = '1';
     }
 
     function triggerTopologyRadarOnce() {
-      const layer = document.getElementById('topoPulseLayer');
+      const layer = document.getElementById('topoBurstLayer');
       if (!layer) return;
-      const cx = layer.dataset.cx || '243';
-      const cy = layer.dataset.cy || '120';
+      const cx = layer.dataset.cx || '560';
+      const cy = layer.dataset.cy || '122';
+      layer.setAttribute('transform', `translate(${cx}, ${cy})`);
       layer.innerHTML = `
-        <circle cx="${cx}" cy="${cy}" r="12" fill="none" stroke="#ffffff" class="radar-pulse-once"/>
-        <circle cx="${cx}" cy="${cy}" r="12" fill="none" stroke="#888888" class="radar-pulse-once" style="animation-delay:0.18s;"/>
+        <circle cx="0" cy="0" r="96" fill="none" stroke="#ffffff" stroke-width="1.5" vector-effect="non-scaling-stroke" class="topo-ring-burst"/>
+        <circle cx="0" cy="0" r="96" fill="none" stroke="#a1a1aa" stroke-width="1.15" vector-effect="non-scaling-stroke" class="topo-ring-burst" style="animation-delay:0.22s;"/>
       `;
-      setTimeout(() => { if (layer) layer.innerHTML = ''; }, 1400);
+      setTimeout(() => { if (layer) layer.innerHTML = ''; }, 1550);
     }
 
     window.switchCoordinatorTo = async (hostIp, nodeName) => {
-      if (!hostIp || hostIp === 'local') return;
-      toast(`HANDING COORDINATOR ROLE TO ${nodeName || hostIp}...`);
-      try {
-        if (state && state.coordinatorRunning) {
-          await api('/api/coordinator/stop', 'POST', {});
-        }
-        if (state && !state.workerRunning) {
-          await api('/api/local-worker/start', 'POST', {});
-        }
-      } catch {}
-      const targetUrl = `http://${hostIp}:5050`;
-      toast(`THIS PC IS NOW WORKER -- OPENING COORDINATOR AT ${targetUrl}`);
-      window.open(targetUrl, '_blank');
-      pollStatus();
+      if (!hostIp || hostIp === 'local') {
+        await setDeviceRole('coordinator', '', false);
+        return;
+      }
+      await setDeviceRole('worker', hostIp, false);
     };
 
-    document.getElementById('topoCoordSelect').addEventListener('change', (e) => {
+    document.getElementById('topoCoordSelect').addEventListener('change', async (e) => {
       const val = e.target.value;
-      if (val && val !== 'local') {
-        const lbl = e.target.options[e.target.selectedIndex].textContent;
-        window.switchCoordinatorTo(val, lbl);
-        e.target.value = 'local';
+      if (!val || val === 'none') return;
+      if (val === 'local') {
+        await setDeviceRole('coordinator', '', false);
+      } else {
+        await setDeviceRole('worker', val, false);
       }
     });
 
-    document.getElementById('topoScanBtn').addEventListener('click', () => {
-      triggerTopologyRadarOnce();
-      document.getElementById('scanBtn').click();
+    document.getElementById('topoScanBtn').addEventListener('click', runActiveNetworkScan);
+
+    document.getElementById('directCableToggleBtn').addEventListener('click', () => {
+      const body = document.getElementById('directCableGuideBody');
+      const btn = document.getElementById('directCableToggleBtn');
+      const hidden = body.classList.toggle('hidden');
+      btn.textContent = hidden ? 'GUIDE' : 'HIDE GUIDE';
+    });
+    document.getElementById('directCableCheckBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('directCableCheckBtn');
+      const body = document.getElementById('directCableGuideBody');
+      const diag = document.getElementById('directCableDiagBox');
+      const cmds = document.getElementById('directCableStaticCmds');
+      btn.disabled = true;
+      btn.innerHTML = `${OC_SPINNER_SM}<span>PROBING...</span>`;
+      try {
+        const info = await api('/api/network/direct-cable');
+        await api('/api/scan', 'POST', {}).catch(() => {});
+        await pollStatus();
+        if (body) {
+          body.classList.remove('hidden');
+          const tBtn = document.getElementById('directCableToggleBtn');
+          if (tBtn) tBtn.textContent = 'HIDE GUIDE';
+        }
+        const nics = (info.wiredAdapters || []).map(a => `${a.name} (${(a.ipv4s || []).join(', ') || 'no IPv4'})`).join(' • ') || 'None UP';
+        const peers = (info.linkLocalPeers || []).join(', ') || 'None in ARP cache';
+        if (diag) {
+          diag.textContent = `Direct Auto-IP: ${info.directEthernetIp || 'Not assigned yet'} | Wired NICs UP: ${nics} | Link-Local ARP Peers: ${peers}`;
+        }
+        if (cmds && info.staticFallback) {
+          cmds.textContent =
+            `Windows PC A: ${info.staticFallback.windowsNodeA}\n` +
+            `Windows PC B: ${info.staticFallback.windowsNodeB}\n` +
+            `macOS PC B  : ${info.staticFallback.macNodeB}\n` +
+            `Linux PC B  : ${info.staticFallback.linuxNodeB}`;
+        }
+        toast(info.zeroConfigReady
+          ? `DIRECT ETHERNET READY: ${info.directEthernetIp}`
+          : 'NO 169.254.x.y LINK YET — PLUG CABLE OR USE STATIC IP GUIDE');
+      } catch (e) {
+        toast('CABLE CHECK ERROR: ' + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'CHECK CABLE';
+      }
     });
 
     function renderTensorSplitSliders(plan, settings) {
@@ -2832,22 +3896,11 @@
       saveCustomTensorSplit(document.getElementById('tsCustomInput').value);
     });
     document.getElementById('openLlamaUiBtn').addEventListener('click', () => {
-      if (!state) return;
-      const port = state.settings.coordinatorPort || 8080;
-      const host = (state.localNode && state.localNode.primaryIp) || '127.0.0.1';
-      window.open(`http://${host}:${port}/`, '_blank');
+      window.open(resolveActiveLlamaHttpBase() + '/', '_blank');
     });
-    document.getElementById('copyApiUrlBtn').addEventListener('click', async () => {
-      if (!state) return;
-      const port = state.settings.coordinatorPort || 8080;
-      const host = (state.localNode && state.localNode.primaryIp) || '127.0.0.1';
-      const url = `http://${host}:${port}/v1`;
-      try {
-        await navigator.clipboard.writeText(url);
-        toast('COPIED: ' + url);
-      } catch {
-        toast('API URL: ' + url);
-      }
+    document.getElementById('copyApiUrlBtn').addEventListener('click', (e) => {
+      const url = resolveActiveLlamaHttpBase() + '/v1';
+      flashCopyButton(e.currentTarget, url, 'COPIED');
     });
 
     async function checkAppUpdate(force) {
@@ -2915,7 +3968,7 @@
       lmPop.innerHTML = `
         <div class="lm-pop-title">${esc(pTitle)}</div>
         <div>${esc(pBody)}</div>
-        ${pCopy ? `<div class="lm-pop-copy"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(pCopy)}</span><button class="btn btn-sm" type="button" style="min-width:48px;height:22px;font-size:10px;" onclick="copyTextNow('${esc(pCopy).replace(/'/g, "\\'")}')">COPY</button></div>` : ''}
+        ${pCopy ? `<div class="lm-pop-copy"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(pCopy)}</span><button class="btn btn-sm" type="button" style="min-width:62px;height:22px;font-size:10px;" onclick="flashCopyButton(this, '${esc(pCopy).replace(/'/g, "\\'")}', 'COPIED')">${COPY_ICON_SVG}<span>COPY</span></button></div>` : ''}
       `;
       lmPop.classList.remove('hidden');
       const r = el.getBoundingClientRect();
@@ -3012,13 +4065,18 @@
       document.getElementById('obRoleCoordBtn').classList.toggle('selected', obRole === 'coordinator');
       document.getElementById('obRoleWorkerBtn').classList.toggle('selected', obRole === 'worker');
 
+      const dl = (state && state.download) || {};
       const engInstalled = !!(bins.rpcServerPath && bins.llamaServerPath);
       const engStatus = document.getElementById('obEngineStatus');
       const engBtn = document.getElementById('obInstallLlamaBtn');
-      if (engStatus) engStatus.textContent = engInstalled ? `Installed: ${bins.versionTag}` : 'Not installed yet (required to run or share models)';
+      if (engStatus) {
+        engStatus.textContent = engInstalled
+          ? `Installed: ${bins.versionTag}`
+          : (dl.active ? `${dl.stage || 'Downloading engine...'} (${dl.progress || 0}%)` : 'Not installed yet (required to run or share models)');
+      }
       if (engBtn) {
-        engBtn.textContent = engInstalled ? 'INSTALLED' : 'INSTALL LLAMA.CPP';
-        engBtn.disabled = engInstalled;
+        engBtn.textContent = engInstalled ? 'INSTALLED' : (dl.active ? `INSTALLING ${dl.progress || 0}%` : 'INSTALL LLAMA.CPP');
+        engBtn.disabled = engInstalled || !!dl.active;
       }
 
       const nextBtn = document.getElementById('obNextBtn');
@@ -3053,6 +4111,8 @@
       obStep = 1;
       const loc = (state && state.localNode) || {};
       const s = (state && state.settings) || {};
+      obRole = (s.nodeRole || '').toLowerCase() === 'worker' ? 'worker' : 'coordinator';
+      document.getElementById('obPreloadMeshChk').checked = obRole === 'coordinator';
       const nameInp = document.getElementById('obNodeNameInp');
       const ramSl = document.getElementById('obRamPctSlider');
       if (nameInp) nameInp.value = s.nodeName || loc.nodeName || '';
@@ -3097,27 +4157,39 @@
     document.getElementById('obPreloadMeshChk').addEventListener('change', renderOnboarding);
     document.getElementById('obPreloadLlamaChk').addEventListener('change', renderOnboarding);
     document.getElementById('obInstallLlamaBtn').addEventListener('click', async () => {
-      await api('/api/download-llama', 'POST', {});
-      toast('DOWNLOADING LLAMA.CPP ENGINE...');
-      pollStatus();
+      try {
+        await api('/api/install-llama', 'POST', {});
+        toast('DOWNLOADING LLAMA.CPP ENGINE...');
+        await pollStatus();
+        renderOnboarding();
+      } catch (e) {
+        toast('INSTALL ERROR: ' + e.message);
+      }
     });
     document.getElementById('obBackBtn').addEventListener('click', () => {
       if (obStep > 1) { obStep--; renderOnboarding(); }
     });
     document.getElementById('obNextBtn').addEventListener('click', async () => {
       if (obStep === 1) {
+        obStep = 2;
+        renderOnboarding();
         if (state && state.settings) {
           const nm = (document.getElementById('obNodeNameInp').value || '').trim();
           const pct = parseInt(document.getElementById('obRamPctSlider').value, 10) || 65;
           const totMb = (state.localNode && state.localNode.totalRamMb) || 8192;
           const fixedMb = Math.max(512, Math.floor((totMb * (pct / 100)) / 256) * 256);
           if (nm) state.settings.nodeName = nm;
+          state.settings.nodeRole = obRole;
           state.settings.workerShareRatio = pct / 100.0;
           state.settings.workerMaxMemoryMb = fixedMb;
-          try { await api('/api/settings', 'POST', state.settings); await pollStatus(); } catch {}
+          (async () => {
+            try {
+              await api('/api/settings', 'POST', state.settings);
+              await api('/api/role', 'POST', { role: obRole, startEngine: false });
+              await pollStatus();
+            } catch {}
+          })();
         }
-        obStep = 2;
-        renderOnboarding();
         return;
       }
       if (obStep === 2) {
@@ -3130,12 +4202,10 @@
         return;
       }
       closeOnboarding();
+      await api('/api/role', 'POST', { role: obRole, startEngine: false }).catch(() => {});
+      await pollStatus();
       if (obRole === 'worker') {
-        try {
-          await api('/api/local-worker/start', 'POST', {});
-          toast('WORKER STARTED -- BROADCASTING TO MESH');
-          pollStatus();
-        } catch (e) { toast('WORKER ERROR: ' + e.message); }
+        await startLocalWorkerWithVerification();
       } else if (!(state && state.models && state.models.length > 0)) {
         switchTab('hub');
       }

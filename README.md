@@ -18,7 +18,7 @@ Raw `llama.cpp` includes a native distributed backend (`rpc-server`) capable of 
 **LlamaMesh** brings the **"It Just Works"** philosophy of [eLlama](https://github.com/r0bledas/eLlama) to distributed `llama.cpp` RPC clustering — packaged as a tiny (~5 MB), zero-dependency native executable across every desktop and server platform, paired with a native Windows Forms desktop app (`LlamaMesh-Desktop.exe`).
 
 <p align="center">
-  <img src="docs/studio-preview.png" alt="LlamaMesh Web Studio Preview" width="94%" />
+  <img src="docs/studio-preview.png?v=1.0.12" alt="LlamaMesh Web Studio Preview" width="94%" />
 </p>
 
 ---
@@ -62,32 +62,32 @@ Your cluster immediately serves both the built-in **Web Studio Chat** (`http://1
 
 ### 1. Cluster Mesh Dashboard & Per-Node Tensor Split
 <p align="center">
-  <img src="docs/screenshot-cluster.png" alt="LlamaMesh Cluster Mesh Dashboard" width="94%" />
+  <img src="docs/screenshot-cluster.png?v=1.0.12" alt="LlamaMesh Cluster Mesh Dashboard" width="94%" />
 </p>
 
 ### 2. Live Hugging Face GGUF Hub Search & Cluster RAM-Fit Quantization Picker
 <p align="center">
-  <img src="docs/screenshot-hub.png" alt="LlamaMesh Hugging Face Models Hub" width="94%" />
+  <img src="docs/screenshot-hub.png?v=1.0.12" alt="LlamaMesh Hugging Face Models Hub" width="94%" />
 </p>
 
 ### 3. Built-in Distributed Cluster Chat & OpenAI API Endpoint
 <p align="center">
-  <img src="docs/screenshot-chat.png" alt="LlamaMesh Built-in Cluster Chat" width="94%" />
+  <img src="docs/screenshot-chat.png?v=1.0.12" alt="LlamaMesh Built-in Cluster Chat" width="94%" />
 </p>
 
 ### 4. Unrestricted Engine & Memory Controls (Zero Locked Dropdowns)
 <p align="center">
-  <img src="docs/screenshot-settings.png" alt="LlamaMesh Unrestricted Engine Settings" width="94%" />
+  <img src="docs/screenshot-settings.png?v=1.0.12" alt="LlamaMesh Unrestricted Engine Settings" width="94%" />
 </p>
 
 ### 5. Pre-Flight Cluster Doctor & Zero-Internet LAN Binary Sharing Depot
 | Pre-Flight Cluster Doctor | Offline LAN Binary Sharing Portal (`/depot`) |
 | :---: | :---: |
-| <img src="docs/screenshot-doctor.png" alt="LlamaMesh Pre-Flight Doctor" width="100%" /> | <img src="docs/screenshot-depot.png" alt="LlamaMesh LAN Binary Sharing Depot" width="100%" /> |
+| <img src="docs/screenshot-doctor.png?v=1.0.12" alt="LlamaMesh Pre-Flight Doctor" width="100%" /> | <img src="docs/screenshot-depot.png?v=1.0.12" alt="LlamaMesh LAN Binary Sharing Depot" width="100%" /> |
 
 ### 6. Live Distributed `llama-server` & `ggml-rpc` Engine Logs
 <p align="center">
-  <img src="docs/screenshot-logs.png" alt="LlamaMesh Engine Logs" width="94%" />
+  <img src="docs/screenshot-logs.png?v=1.0.12" alt="LlamaMesh Engine Logs" width="94%" />
 </p>
 
 ---

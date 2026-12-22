@@ -414,6 +414,7 @@ func runJoinWorker(mgr *runtime.Manager, args []string) {
 	if extra := flagValue(args, "--extra"); extra != "" {
 		s.ExtraWorkerArgs = extra
 	}
+	s.NodeRole = "worker"
 	_ = mgr.UpdateSettings(s)
 
 	if !sysinfo.HasWindowsFirewallRules() {
@@ -492,6 +493,8 @@ func runUpCoordinator(mgr *runtime.Manager, args []string) {
 	if extra := flagValue(args, "--extra"); extra != "" {
 		s.ExtraServerArgs = extra
 	}
+	s.NodeRole = "coordinator"
+	s.RoleEpochUnix = time.Now().UnixMilli()
 	_ = mgr.UpdateSettings(s)
 
 	binDir := s.ResolveLlamaBinDir()

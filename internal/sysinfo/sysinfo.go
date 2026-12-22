@@ -194,6 +194,83 @@ func IsTailscaleIP(ip net.IP) bool {
 	return v4[0] == 100 && v4[1] >= 64 && v4[1] <= 127
 }
 
+func IsLinkLocalIP(ip net.IP) bool {
+	v4 := ip.To4()
+	if v4 == nil {
+		return false
+	}
+	return v4[0] == 169 && v4[1] == 254
+}
+
+func IsLinkLocalIPString(ipStr string) bool {
+	ip := net.ParseIP(strings.TrimSpace(ipStr))
+	return ip != nil && IsLinkLocalIP(ip)
+}
+
+func IsDirectEthernetInterfaceName(name string) bool {
+	low := strings.ToLower(strings.TrimSpace(name))
+	if strings.Contains(low, "wi-fi") || strings.Contains(low, "wifi") || strings.Contains(low, "wlan") ||
+		strings.Contains(low, "wireless") || strings.Contains(low, "tailscale") || strings.Contains(low, "bluetooth") ||
+		strings.Contains(low, "vethernet") || strings.Contains(low, "docker") || strings.Contains(low, "wsl") ||
+		strings.Contains(low, "vmware") || strings.Contains(low, "vbox") || strings.Contains(low, "hyper-v") ||
+		strings.Contains(low, "npcap") || strings.Contains(low, "loopback") || strings.Contains(low, "bridge") ||
+		strings.Contains(low, "utun") {
+		return false
+	}
+	return strings.Contains(low, "ethernet") || strings.Contains(low, "eth") || strings.HasPrefix(low, "en") ||
+		strings.Contains(low, "thunderbolt") || strings.Contains(low, "usb") || strings.Contains(low, "lan")
+}
+
+func GetDirectEthernetIP() string {
+	_, _, all := GetLocalIPv4s()
+	for _, ip := range all {
+		if IsLinkLocalIPString(ip) {
+			return ip
+		}
+	}
+	return ""
+}
+
+// GetArpNeighborIPs parses the local OS ARP table (`arp -a`) to instantly find peers
+// on direct link-local Ethernet cables (169.254.x.y/16) and local subnets without scanning /16.
+func GetArpNeighborIPs() []string {
+	out := RunQuickCmd(2*time.Second, "arp", "-a")
+	if out == "" {
+		return nil
+	}
+	var ips []string
+	seen := map[string]bool{}
+	for _, line := range strings.Split(out, "\n") {
+		low := strings.ToLower(line)
+		// Skip broadcast / multicast / incomplete entries
+		if strings.Contains(low, "incomplete") || strings.Contains(low, "ff-ff-ff-ff-ff-ff") || strings.Contains(low, "ff:ff:ff:ff:ff:ff") {
+			continue
+		}
+		for _, tok := range strings.Fields(line) {
+			cand := strings.Trim(tok, "()[] ,;:")
+			ip := net.ParseIP(cand)
+			if ip == nil {
+				continue
+			}
+			v4 := ip.To4()
+			if v4 == nil || v4.IsLoopback() || v4.IsMulticast() || v4[3] == 255 || v4[3] == 0 {
+				continue
+			}
+			// Keep RFC 3927 link-local direct cable peers and RFC 1918 private LAN peers
+			isPriv := v4[0] == 10 || (v4[0] == 172 && v4[1] >= 16 && v4[1] <= 31) || (v4[0] == 192 && v4[1] == 168)
+			if !IsLinkLocalIP(v4) && !isPriv {
+				continue
+			}
+			s := v4.String()
+			if !seen[s] {
+				seen[s] = true
+				ips = append(ips, s)
+			}
+		}
+	}
+	return ips
+}
+
 func GetLocalIPv4s() (primary string, tailscale string, all []string) {
 	ipCacheMu.Lock()
 	if !ipCacheTime.IsZero() && time.Since(ipCacheTime) < 15*time.Second {
@@ -219,6 +296,7 @@ func GetLocalIPv4s() (primary string, tailscale string, all []string) {
 
 func getLocalIPv4sUncached() (primary string, tailscale string, all []string) {
 	var lan []string
+	var directEth []string
 	ifaces, err := net.Interfaces()
 	if err == nil {
 		for _, iface := range ifaces {
@@ -227,8 +305,13 @@ func getLocalIPv4sUncached() (primary string, tailscale string, all []string) {
 			}
 			low := strings.ToLower(iface.Name)
 			if strings.Contains(low, "docker") || strings.Contains(low, "vethernet") ||
-				strings.Contains(low, "vmware") || strings.Contains(low, "vbox") {
-				continue
+				strings.Contains(low, "vmware") || strings.Contains(low, "vbox") ||
+				strings.Contains(low, "wsl") || strings.Contains(low, "hyper-v") ||
+				strings.Contains(low, "npcap") || strings.Contains(low, "loopback") ||
+				strings.Contains(low, "bridge") || strings.Contains(low, "utun") {
+				if !strings.Contains(low, "tailscale") {
+					continue
+				}
 			}
 			addrs, err := iface.Addrs()
 			if err != nil {
@@ -243,10 +326,17 @@ func getLocalIPv4sUncached() (primary string, tailscale string, all []string) {
 					ip = v.IP
 				}
 				v4 := ip.To4()
-				if v4 == nil || v4.IsLoopback() || v4.IsLinkLocalUnicast() {
+				if v4 == nil || v4.IsLoopback() {
 					continue
 				}
 				s := v4.String()
+				if v4.IsLinkLocalUnicast() {
+					// Preserve RFC 3927 (169.254.x.y) direct Ethernet cable IPs!
+					if IsDirectEthernetInterfaceName(iface.Name) && !containsStr(directEth, s) {
+						directEth = append(directEth, s)
+					}
+					continue
+				}
 				if IsTailscaleIP(v4) || strings.Contains(low, "tailscale") {
 					if tailscale == "" {
 						tailscale = s
@@ -261,7 +351,7 @@ func getLocalIPv4sUncached() (primary string, tailscale string, all []string) {
 	// Prefer the interface used for default outbound LAN route
 	if conn, err := net.DialTimeout("udp4", "192.168.1.1:80", 150*time.Millisecond); err == nil {
 		if ua, ok := conn.LocalAddr().(*net.UDPAddr); ok {
-			if v4 := ua.IP.To4(); v4 != nil && !v4.IsLoopback() && !IsTailscaleIP(v4) {
+			if v4 := ua.IP.To4(); v4 != nil && !v4.IsLoopback() && !IsTailscaleIP(v4) && !v4.IsLinkLocalUnicast() {
 				routed := v4.String()
 				lan = append([]string{routed}, removeStr(lan, routed)...)
 			}
@@ -271,6 +361,8 @@ func getLocalIPv4sUncached() (primary string, tailscale string, all []string) {
 
 	if len(lan) > 0 {
 		primary = lan[0]
+	} else if len(directEth) > 0 {
+		primary = directEth[0]
 	} else if tailscale != "" {
 		primary = tailscale
 	} else {
@@ -278,6 +370,11 @@ func getLocalIPv4sUncached() (primary string, tailscale string, all []string) {
 	}
 
 	all = append(all, lan...)
+	for _, de := range directEth {
+		if !containsStr(all, de) {
+			all = append(all, de)
+		}
+	}
 	if tailscale != "" && !containsStr(all, tailscale) {
 		all = append(all, tailscale)
 	}
@@ -360,6 +457,19 @@ func DetectGpuSummary() string {
 func BuildLocalTelemetry(s *models.ClusterSettings, rpcRunning bool, llamaVer string) models.NodeTelemetry {
 	totMb, availMb := GetMemoryMb()
 	prim, ts, all := GetLocalIPv4s()
+	directEth := ""
+	for _, ip := range all {
+		if IsLinkLocalIPString(ip) {
+			directEth = ip
+			break
+		}
+	}
+	linkType := "lan"
+	if IsLinkLocalIPString(prim) {
+		linkType = "direct-ethernet"
+	} else if ts != "" && prim == ts {
+		linkType = "tailscale"
+	}
 	return models.NodeTelemetry{
 		Protocol:         "LLAMAMESH_V1",
 		NodeID:           s.NodeID,
@@ -367,7 +477,9 @@ func BuildLocalTelemetry(s *models.ClusterSettings, rpcRunning bool, llamaVer st
 		OsDescription:    fmt.Sprintf("%s/%s", runtime.GOOS, runtime.GOARCH),
 		PlatformTag:      PlatformTag(),
 		PrimaryIP:        prim,
+		DirectEthernetIP: directEth,
 		TailscaleIP:      ts,
+		LinkType:         linkType,
 		AllIPs:           all,
 		CpuCores:         runtime.NumCPU(),
 		TotalRamMb:       totMb,
@@ -383,6 +495,10 @@ func BuildLocalTelemetry(s *models.ClusterSettings, rpcRunning bool, llamaVer st
 		LlamaVersion:     llamaVer,
 		LatencyMs:        0.1,
 		LastSeenUnix:     time.Now().Unix(),
+		NodeRole:         s.EffectiveRole(),
+		RoleEpochUnix:    s.RoleEpochUnix,
+		CoordinatorPort:  s.CoordinatorPort,
+		WebGuiPort:       s.WebGuiPort,
 	}
 }
 

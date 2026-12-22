@@ -15,6 +15,8 @@ const Version = "1.0.11"
 type ClusterSettings struct {
 	NodeID                    string             `json:"nodeId"`
 	NodeName                  string             `json:"nodeName"`
+	NodeRole                  string             `json:"nodeRole"` // "coordinator" or "worker"
+	RoleEpochUnix             int64              `json:"roleEpochUnix"`
 	ModelsDirectory           string             `json:"modelsDirectory"`
 	ExtraModelDirectories     []string           `json:"extraModelDirectories"`
 	LlamaBinDirectory         string             `json:"llamaBinDirectory"`
@@ -78,9 +80,11 @@ type NodeTelemetry struct {
 	NodeName         string   `json:"nodeName"`
 	OsDescription    string   `json:"osDescription"`
 	PlatformTag      string   `json:"platformTag"`
-	PrimaryIP        string   `json:"primaryIp"`
-	TailscaleIP      string   `json:"tailscaleIp"`
-	AllIPs           []string `json:"allIps"`
+	PrimaryIP          string                `json:"primaryIp"`
+	DirectEthernetIP   string                `json:"directEthernetIp,omitempty"`
+	TailscaleIP        string                `json:"tailscaleIp"`
+	LinkType           string                `json:"linkType,omitempty"` // "direct-ethernet", "lan", "tailscale"
+	AllIPs             []string              `json:"allIps"`
 	CpuCores         int      `json:"cpuCores"`
 	TotalRamMb       int64    `json:"totalRamMb"`
 	AvailableRamMb   int64    `json:"availableRamMb"`
@@ -91,10 +95,17 @@ type NodeTelemetry struct {
 	RpcRunning       bool     `json:"rpcRunning"`
 	RpcPortReachable bool     `json:"rpcPortReachable"`
 	AuthRequired     bool     `json:"authRequired"`
-	IsRawRpcOnly     bool     `json:"isRawRpcOnly"`
-	LlamaVersion     string   `json:"llamaVersion"`
-	LatencyMs        float64  `json:"latencyMs"`
-	LastSeenUnix     int64    `json:"lastSeenUnix"`
+	IsRawRpcOnly       bool                  `json:"isRawRpcOnly"`
+	LlamaVersion       string                `json:"llamaVersion"`
+	LatencyMs          float64               `json:"latencyMs"`
+	LastSeenUnix       int64                 `json:"lastSeenUnix"`
+	NodeRole           string                `json:"nodeRole,omitempty"`
+	RoleEpochUnix      int64                 `json:"roleEpochUnix,omitempty"`
+	CoordinatorRunning bool                  `json:"coordinatorRunning"`
+	CoordinatorPort    int                   `json:"coordinatorPort,omitempty"`
+	WebGuiPort         int                   `json:"webGuiPort,omitempty"`
+	ActiveModelName    string                `json:"activeModelName,omitempty"`
+	ActiveAllocations  []NodeAllocationSlice `json:"activeAllocations,omitempty"`
 }
 
 type GgufModelInfo struct {
@@ -132,6 +143,7 @@ type ClusterFitPlan struct {
 	WorkersPooledMb        int64                 `json:"workersPooledMb"`
 	TotalClusterMb         int64                 `json:"totalClusterMb"`
 	RoutingUsed            string                `json:"routingUsed"`
+	ResolvedPort           int                   `json:"resolvedPort"`
 	RpcEndpointsArg        string                `json:"rpcEndpointsArg"`
 	TensorSplitArg         string                `json:"tensorSplitArg"`
 	ResolvedCommandLine    string                `json:"resolvedCommandLine"`
@@ -171,6 +183,8 @@ func DefaultSettings() ClusterSettings {
 	return ClusterSettings{
 		NodeID:                    hex.EncodeToString(b),
 		NodeName:                  host,
+		NodeRole:                  "coordinator",
+		RoleEpochUnix:             0,
 		ModelsDirectory:           "models",
 		ExtraModelDirectories:     []string{},
 		LlamaBinDirectory:         "llama.cpp",
@@ -211,9 +225,68 @@ func DefaultSettings() ClusterSettings {
 	}
 }
 
+func (s ClusterSettings) EffectiveRole() string {
+	if strings.EqualFold(strings.TrimSpace(s.NodeRole), "worker") {
+		return "worker"
+	}
+	return "coordinator"
+}
+
 func isMessyHostDir(dir string) bool {
 	base := strings.ToLower(filepath.Base(filepath.Clean(dir)))
 	return base == "downloads" || base == "desktop" || base == "tmp" || base == "temp"
+}
+
+func ExecutableDir() (string, bool) {
+	exe, err := os.Executable()
+	if err != nil || exe == "" {
+		return "", false
+	}
+	dir := filepath.Dir(exe)
+	inMacAppBundle := runtime.GOOS == "darwin" && (strings.Contains(exe, ".app/Contents/") || strings.Contains(exe, "AppTranslocation"))
+	if inMacAppBundle || isMessyHostDir(dir) {
+		return dir, false
+	}
+	probe := filepath.Join(dir, ".llamamesh_probe")
+	if err := os.WriteFile(probe, []byte("ok"), 0644); err != nil {
+		return dir, false
+	}
+	_ = os.Remove(probe)
+	return dir, true
+}
+
+func IsExePortableActive() bool {
+	dir, ok := ExecutableDir()
+	if !ok {
+		return false
+	}
+	_, hasMarker := os.Stat(filepath.Join(dir, "portable.txt"))
+	_, hasSettings := os.Stat(filepath.Join(dir, "settings.json"))
+	return hasMarker == nil || hasSettings == nil
+}
+
+func SetExePortableMode(enable bool, current ClusterSettings) (string, error) {
+	dir, ok := ExecutableDir()
+	if enable {
+		if !ok {
+			return PortableRoot(), os.ErrPermission
+		}
+		marker := filepath.Join(dir, "portable.txt")
+		if err := os.WriteFile(marker, []byte("LlamaMesh portable mode enabled\n"), 0644); err != nil {
+			return PortableRoot(), err
+		}
+		_ = current.Save()
+		return PortableRoot(), nil
+	}
+	if dir != "" {
+		_ = os.Remove(filepath.Join(dir, "portable.txt"))
+		oldSet := filepath.Join(dir, "settings.json")
+		if _, err := os.Stat(oldSet); err == nil {
+			_ = os.Rename(oldSet, filepath.Join(dir, "settings.portable.bak"))
+		}
+	}
+	_ = current.Save()
+	return PortableRoot(), nil
 }
 
 func PortableRoot() string {
@@ -271,6 +344,9 @@ func LoadSettings() ClusterSettings {
 			}
 			if s.RoutingMode == "" {
 				s.RoutingMode = "smart"
+			}
+			if s.NodeRole == "" {
+				s.NodeRole = "coordinator"
 			}
 			return s
 		}

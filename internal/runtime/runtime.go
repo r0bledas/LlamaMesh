@@ -55,6 +55,12 @@ func (r *RingLog) Snapshot() []string {
 	return cp
 }
 
+func (r *RingLog) Clear() {
+	r.mu.Lock()
+	r.lines = r.lines[:0]
+	r.mu.Unlock()
+}
+
 type DownloadItem struct {
 	ID         string `json:"id"`
 	Name       string `json:"name"`
@@ -74,10 +80,15 @@ type Manager struct {
 	CoordLogs        *RingLog
 	workerCmd        *exec.Cmd
 	workerRunning    bool
+	workerReady      bool
+	workerInstalling bool
 	workerCmdLine    string
 	coordCmd         *exec.Cmd
 	coordRunning     bool
 	coordCmdLine     string
+	activeCoordPort  int
+	activeModelName  string
+	activeAllocs     []models.NodeAllocationSlice
 	agentServer      *http.Server
 	sleepGuard       *sysinfo.SleepGuard
 	DownloadActive   bool
@@ -91,13 +102,48 @@ type Manager struct {
 }
 
 func NewManager(s models.ClusterSettings) *Manager {
-	return &Manager{
+	mgr := &Manager{
 		Settings:   s,
 		Discovery:  discovery.NewService(s.NodeID),
 		WorkerLogs: NewRingLog(500),
 		CoordLogs:  NewRingLog(500),
 		dlCancels:  make(map[string]context.CancelFunc),
 		dlSem:      make(chan struct{}, 3),
+	}
+	mgr.Discovery.SetOnPeerSeen(mgr.onPeerTelemetry)
+	return mgr
+}
+
+func (m *Manager) onPeerTelemetry(peer models.NodeTelemetry) {
+	if peer.IsRawRpcOnly || peer.NodeID == "" {
+		return
+	}
+	peerIsCoord := peer.CoordinatorRunning || strings.EqualFold(peer.NodeRole, "coordinator")
+	if !peerIsCoord {
+		return
+	}
+	m.mu.Lock()
+	localServing := m.coordRunning
+	localRole := m.Settings.EffectiveRole()
+	localEpoch := m.Settings.RoleEpochUnix
+	localID := m.Settings.NodeID
+	shouldStepDown := false
+	if !localServing && localRole == "coordinator" {
+		if peer.CoordinatorRunning {
+			shouldStepDown = true
+		} else if peer.RoleEpochUnix > localEpoch {
+			shouldStepDown = true
+		} else if peer.RoleEpochUnix == localEpoch && peer.RoleEpochUnix > 0 && peer.NodeID < localID {
+			shouldStepDown = true
+		}
+	}
+	if shouldStepDown {
+		m.Settings.NodeRole = "worker"
+		_ = m.Settings.Save()
+	}
+	m.mu.Unlock()
+	if shouldStepDown {
+		m.Discovery.BroadcastNow()
 	}
 }
 
@@ -112,10 +158,83 @@ func (m *Manager) UpdateSettings(next models.ClusterSettings) error {
 	if next.NodeID == "" {
 		next.NodeID = m.Settings.NodeID
 	}
+	if next.NodeRole == "" {
+		next.NodeRole = m.Settings.EffectiveRole()
+	}
+	if next.RoleEpochUnix == 0 {
+		next.RoleEpochUnix = m.Settings.RoleEpochUnix
+	}
+	dirChanged := next.ModelsDirectory != m.Settings.ModelsDirectory || next.LlamaBinDirectory != m.Settings.LlamaBinDirectory
 	m.Settings = next
 	err := m.Settings.Save()
 	m.mu.Unlock()
+	if dirChanged {
+		binaries.InvalidateInspectCache()
+		gguf.InvalidateInspectCache()
+	}
+	m.Discovery.BroadcastNow()
 	return err
+}
+
+func (m *Manager) ActiveCoordinatorPort() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.coordRunning && m.activeCoordPort > 0 {
+		return m.activeCoordPort
+	}
+	if m.Settings.CoordinatorPort > 0 {
+		return m.Settings.CoordinatorPort
+	}
+	return 8080
+}
+
+func (m *Manager) IsWorkerReady() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.workerRunning && m.workerReady
+}
+
+func (m *Manager) BuildTelemetry() models.NodeTelemetry {
+	s := m.GetSettings()
+	bins := binaries.Inspect(s.ResolveLlamaBinDir())
+	wRun := m.IsWorkerRunning()
+	wReady := m.IsWorkerReady()
+	tele := sysinfo.BuildLocalTelemetry(&s, wRun, bins.VersionTag)
+	tele.RpcPortReachable = wReady
+
+	m.mu.Lock()
+	cRun := m.coordRunning
+	aPort := m.activeCoordPort
+	aModel := m.activeModelName
+	aAllocs := make([]models.NodeAllocationSlice, len(m.activeAllocs))
+	copy(aAllocs, m.activeAllocs)
+	m.mu.Unlock()
+
+	tele.CoordinatorRunning = cRun
+	if cRun && aPort > 0 {
+		tele.CoordinatorPort = aPort
+		tele.ActiveModelName = aModel
+		tele.ActiveAllocations = aAllocs
+	} else if s.EffectiveRole() == "coordinator" {
+		modelsList := gguf.ScanDirectories(AllModelDirs(&s), false)
+		var sel *models.GgufModelInfo
+		for i := range modelsList {
+			if modelsList[i].FilePath == s.SelectedModelPath {
+				sel = &modelsList[i]
+				break
+			}
+		}
+		if sel == nil && len(modelsList) > 0 {
+			sel = gguf.PickDefaultChatModel(modelsList)
+		}
+		if sel != nil {
+			tele.ActiveModelName = sel.FileName
+			nodes := m.Discovery.ListNodes(&s)
+			plan := gguf.BuildPlan(sel, &s, tele, nodes, "llama-server")
+			tele.ActiveAllocations = plan.Allocations
+		}
+	}
+	return tele
 }
 
 func (m *Manager) IsWorkerRunning() bool {
@@ -132,8 +251,19 @@ func (m *Manager) IsCoordinatorRunning() bool {
 
 func (m *Manager) StatusSummary() map[string]any {
 	s := m.GetSettings()
+	rawModelsDir := s.ModelsDirectory
+	if !filepath.IsAbs(rawModelsDir) {
+		rawModelsDir = filepath.Join(models.PortableRoot(), rawModelsDir)
+	}
+	rawBinDir := s.LlamaBinDirectory
+	if !filepath.IsAbs(rawBinDir) {
+		rawBinDir = filepath.Join(models.PortableRoot(), rawBinDir)
+	}
+	_, modelsDirErr := os.Stat(rawModelsDir)
+	_, binDirErr := os.Stat(rawBinDir)
+
 	bins := binaries.Inspect(s.ResolveLlamaBinDir())
-	local := sysinfo.BuildLocalTelemetry(&s, m.IsWorkerRunning(), bins.VersionTag)
+	local := m.BuildTelemetry()
 	nodes := m.Discovery.ListNodes(&s)
 	modelsList := gguf.ScanDirectories(AllModelDirs(&s), false)
 
@@ -153,9 +283,11 @@ func (m *Manager) StatusSummary() map[string]any {
 		exeName = "llama-server"
 	}
 	plan := gguf.BuildPlan(selected, &s, local, nodes, exeName)
+	clusterCoord := discovery.ElectClusterCoordinator(local, nodes)
 
 	m.mu.Lock()
 	wRun := m.workerRunning
+	wInst := m.workerInstalling
 	wCmd := m.workerCmdLine
 	cRun := m.coordRunning
 	cCmd := m.coordCmdLine
@@ -165,29 +297,46 @@ func (m *Manager) StatusSummary() map[string]any {
 	dlErr := m.DownloadError
 	m.mu.Unlock()
 
+	activePort := m.ActiveCoordinatorPort()
 	coordHealthy := false
 	if cRun {
-		ok, _ := sysinfo.ProbeTcp("127.0.0.1", s.CoordinatorPort, 200*time.Millisecond)
+		ok, _ := sysinfo.ProbeTcp("127.0.0.1", activePort, 200*time.Millisecond)
 		coordHealthy = ok
 	}
 
+	exeDir, canExePortable := models.ExecutableDir()
+
 	return map[string]any{
-		"version":            models.Version,
-		"settings":           s,
-		"binaries":           bins,
-		"depot":              binaries.InspectDepot(s.ResolveDepotDir()),
-		"localNode":          local,
-		"workers":            nodes,
-		"models":             modelsList,
-		"presets":            hub.Presets(),
-		"detectedExternal":   hub.DiscoverExternalModelDirs(),
-		"selectedModel":      selected,
-		"plan":               plan,
-		"workerRunning":      wRun,
-		"workerCommand":      wCmd,
-		"coordinatorRunning": cRun,
-		"coordinatorHealthy": coordHealthy,
-		"coordinatorCommand": cCmd,
+		"version":               models.Version,
+		"settings":              s,
+		"binaries":              bins,
+		"depot":                 binaries.InspectDepot(s.ResolveDepotDir()),
+		"localNode":             local,
+		"workers":               nodes,
+		"clusterCoordinator":    clusterCoord,
+		"activeCoordinatorPort": activePort,
+		"models":                modelsList,
+		"presets":               hub.Presets(),
+		"detectedExternal":      hub.DiscoverExternalModelDirs(),
+		"selectedModel":         selected,
+		"plan":                  plan,
+		"workerRunning":         wRun,
+		"workerInstalling":      wInst,
+		"workerCommand":         wCmd,
+		"coordinatorRunning":    cRun,
+		"coordinatorHealthy":    coordHealthy,
+		"coordinatorCommand":    cCmd,
+		"portable": map[string]any{
+			"activeRoot":        models.PortableRoot(),
+			"settingsPath":      models.SettingsPath(),
+			"modelsDir":         rawModelsDir,
+			"modelsDirExists":   modelsDirErr == nil,
+			"llamaBinDir":       rawBinDir,
+			"llamaBinDirExists": binDirErr == nil,
+			"exeDir":            exeDir,
+			"canUseExePortable": canExePortable,
+			"exePortableActive": models.IsExePortableActive(),
+		},
 		"download": map[string]any{
 			"active":   dlAct,
 			"stage":    dlStg,
@@ -204,10 +353,57 @@ func (m *Manager) StartAgentServer() error {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/node/status", func(w http.ResponseWriter, r *http.Request) {
-		cur := m.GetSettings()
-		bins := binaries.Inspect(cur.ResolveLlamaBinDir())
-		tele := sysinfo.BuildLocalTelemetry(&cur, m.IsWorkerRunning(), bins.VersionTag)
-		writeJson(w, 200, tele)
+		writeJson(w, 200, m.BuildTelemetry())
+	})
+
+	mux.HandleFunc("/api/node/claim-coordinator", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeJson(w, 405, map[string]string{"error": "POST required"})
+			return
+		}
+		if !m.checkPin(r) {
+			writeJson(w, 401, map[string]string{"error": "Invalid X-LlamaMesh-Pin"})
+			return
+		}
+		epoch := time.Now().UnixMilli()
+		m.mu.Lock()
+		m.Settings.NodeRole = "coordinator"
+		m.Settings.RoleEpochUnix = epoch
+		_ = m.Settings.Save()
+		m.mu.Unlock()
+		m.CoordLogs.Append("[MESH] ", "Promoted to Cluster Coordinator by peer request.")
+		m.Discovery.BroadcastNow()
+		writeJson(w, 200, map[string]any{"ok": true, "nodeRole": "coordinator", "roleEpochUnix": epoch})
+	})
+
+	mux.HandleFunc("/api/node/step-down", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeJson(w, 405, map[string]string{"error": "POST required"})
+			return
+		}
+		if !m.checkPin(r) {
+			writeJson(w, 401, map[string]string{"error": "Invalid X-LlamaMesh-Pin"})
+			return
+		}
+		var req struct {
+			NewCoordinator string `json:"newCoordinator"`
+			RoleEpochUnix  int64  `json:"roleEpochUnix"`
+			StartWorker    bool   `json:"startWorker"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		if m.IsCoordinatorRunning() {
+			m.StopCoordinator()
+			m.CoordLogs.Append("[MESH] ", fmt.Sprintf("Stopped local Coordinator — %s took over Coordinator role.", req.NewCoordinator))
+		}
+		m.mu.Lock()
+		m.Settings.NodeRole = "worker"
+		_ = m.Settings.Save()
+		m.mu.Unlock()
+		if req.StartWorker {
+			_, _ = m.StartWorkerFromUI()
+		}
+		m.Discovery.BroadcastNow()
+		writeJson(w, 200, map[string]any{"ok": true, "nodeRole": "worker"})
 	})
 
 	mux.HandleFunc("/api/worker/start", func(w http.ResponseWriter, r *http.Request) {
@@ -219,11 +415,12 @@ func (m *Manager) StartAgentServer() error {
 			writeJson(w, 401, map[string]string{"error": "Invalid X-LlamaMesh-Pin"})
 			return
 		}
-		if err := m.StartWorker(false); err != nil {
+		installing, err := m.StartWorkerFromUI()
+		if err != nil {
 			writeJson(w, 500, map[string]string{"error": err.Error()})
 			return
 		}
-		writeJson(w, 200, map[string]any{"ok": true, "rpcPort": m.GetSettings().RpcPort})
+		writeJson(w, 200, map[string]any{"ok": true, "installingEngine": installing, "rpcPort": m.GetSettings().RpcPort})
 	})
 
 	mux.HandleFunc("/api/worker/stop", func(w http.ResponseWriter, r *http.Request) {
@@ -284,11 +481,70 @@ func (m *Manager) StartAgentServer() error {
 	}()
 
 	m.Discovery.StartBroadcaster(s.DiscoveryPort, func() models.NodeTelemetry {
-		cur := m.GetSettings()
-		bins := binaries.Inspect(cur.ResolveLlamaBinDir())
-		return sysinfo.BuildLocalTelemetry(&cur, m.IsWorkerRunning(), bins.VersionTag)
+		return m.BuildTelemetry()
 	})
 	return nil
+}
+
+// StartWorkerFromUI starts rpc-server immediately if binaries exist, or queues a visible async engine
+// download in Downloads Manager and auto-starts rpc-server on completion without freezing HTTP callers.
+func (m *Manager) StartWorkerFromUI() (bool, error) {
+	m.mu.Lock()
+	if m.workerRunning {
+		m.mu.Unlock()
+		return false, nil
+	}
+	if m.workerInstalling {
+		m.mu.Unlock()
+		return true, nil
+	}
+	s := m.Settings
+	m.mu.Unlock()
+
+	bins := binaries.Inspect(s.ResolveLlamaBinDir())
+	if bins.RpcServerPath != "" {
+		return false, m.StartWorker(false)
+	}
+
+	// Check if a discovered peer has a LAN depot we can pull from first
+	peerDepot := ""
+	for _, w := range m.Discovery.ListNodes(&s) {
+		if !w.IsRawRpcOnly && w.AgentPort > 0 {
+			host := w.PrimaryIP
+			if host == "" {
+				host = w.TailscaleIP
+			}
+			if host != "" {
+				peerDepot = fmt.Sprintf("http://%s:%d", host, w.AgentPort)
+				break
+			}
+		}
+	}
+
+	m.mu.Lock()
+	m.workerInstalling = true
+	m.mu.Unlock()
+	m.WorkerLogs.Append("[SETUP] ", "rpc-server not installed yet — downloading official llama.cpp engine in background...")
+
+	err := m.TriggerAsyncDownloadWithCallback("", peerDepot, func(dlErr error) {
+		m.mu.Lock()
+		m.workerInstalling = false
+		m.mu.Unlock()
+		if dlErr != nil {
+			m.WorkerLogs.Append("[ERROR] ", "Engine auto-install failed: "+dlErr.Error())
+			return
+		}
+		if startErr := m.StartWorker(false); startErr != nil {
+			m.WorkerLogs.Append("[ERROR] ", "Auto-start after install failed: "+startErr.Error())
+		}
+	})
+	if err != nil {
+		m.mu.Lock()
+		m.workerInstalling = false
+		m.mu.Unlock()
+		return false, err
+	}
+	return true, nil
 }
 
 func (m *Manager) StartWorker(autoDownloadIfMissing bool) error {
@@ -351,6 +607,7 @@ func (m *Manager) StartWorker(autoDownloadIfMissing bool) error {
 	m.mu.Lock()
 	m.workerCmd = cmd
 	m.workerRunning = true
+	m.workerReady = false
 	m.workerCmdLine = cmdLine
 	if m.sleepGuard == nil && s.PreventSleep {
 		m.sleepGuard = sysinfo.AcquireSleepGuard(true)
@@ -362,15 +619,45 @@ func (m *Manager) StartWorker(autoDownloadIfMissing bool) error {
 		memLabel = "RAM cap: UNRESTRICTED (no -m limit)"
 	}
 	m.WorkerLogs.Append("[START] ", fmt.Sprintf("Launched %s (%s)", cmdLine, memLabel))
-	go streamPipe(stdout, m.WorkerLogs, "")
-	go streamPipe(stderr, m.WorkerLogs, "")
+	markReady := func(line string) {
+		low := strings.ToLower(line)
+		if strings.Contains(low, "starting rpc server") || strings.Contains(low, "endpoint") || strings.Contains(low, "listening") {
+			m.mu.Lock()
+			wasReady := m.workerReady
+			if m.workerRunning {
+				m.workerReady = true
+			}
+			m.mu.Unlock()
+			if !wasReady {
+				m.Discovery.BroadcastNow()
+			}
+		}
+	}
+	go streamPipeWithHook(stdout, m.WorkerLogs, "", markReady)
+	go streamPipeWithHook(stderr, m.WorkerLogs, "", markReady)
+	go func() {
+		// Fallback for custom/quiet rpc-server builds that do not print a startup banner:
+		// if still alive after 650ms without exiting, mark ready once without probing :50052 repeatedly.
+		time.Sleep(650 * time.Millisecond)
+		m.mu.Lock()
+		aliveAndUnready := m.workerRunning && !m.workerReady
+		if aliveAndUnready {
+			m.workerReady = true
+		}
+		m.mu.Unlock()
+		if aliveAndUnready {
+			m.Discovery.BroadcastNow()
+		}
+	}()
 
 	go func() {
 		err := cmd.Wait()
 		m.mu.Lock()
 		m.workerRunning = false
+		m.workerReady = false
 		m.workerCmd = nil
 		m.mu.Unlock()
+		m.Discovery.BroadcastNow()
 		if err != nil {
 			m.WorkerLogs.Append("[EXIT] ", fmt.Sprintf("rpc-server stopped (%v). Check if port %d is already in use or shared libraries are missing.", err, s.RpcPort))
 		} else {
@@ -385,12 +672,167 @@ func (m *Manager) StopWorker() {
 	m.mu.Lock()
 	cmd := m.workerCmd
 	m.workerRunning = false
+	m.workerReady = false
+	m.workerInstalling = false
 	m.workerCmd = nil
 	m.mu.Unlock()
 
 	if cmd != nil && cmd.Process != nil {
 		_ = cmd.Process.Kill()
 	}
+	m.Discovery.BroadcastNow()
+}
+
+func (m *Manager) SetRole(role string, promotePeerHost string, autoStartEngine bool) error {
+	s := m.GetSettings()
+	cleanRole := "coordinator"
+	if strings.EqualFold(strings.TrimSpace(role), "worker") || strings.TrimSpace(promotePeerHost) != "" {
+		cleanRole = "worker"
+	}
+
+	// Hand Coordinator role to a specific remote peer in-place
+	if target := strings.TrimSpace(promotePeerHost); target != "" && target != "local" {
+		agentPort := s.AgentPort
+		rpcPort := s.RpcPort
+		for _, w := range m.Discovery.ListNodes(&s) {
+			if w.PrimaryIP == target || w.TailscaleIP == target {
+				if w.AgentPort > 0 {
+					agentPort = w.AgentPort
+				}
+				if w.RpcPort > 0 {
+					rpcPort = w.RpcPort
+				}
+				break
+			}
+		}
+		client := &http.Client{Timeout: 4 * time.Second}
+		req, err := http.NewRequest("POST", fmt.Sprintf("http://%s:%d/api/node/claim-coordinator", target, agentPort), bytes.NewReader([]byte("{}")))
+		if err != nil {
+			return err
+		}
+		req.Header.Set("Content-Type", "application/json")
+		if s.AuthPin != "" {
+			req.Header.Set("X-LlamaMesh-Pin", s.AuthPin)
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			return fmt.Errorf("could not reach %s:%d to promote Coordinator: %w", target, agentPort, err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode != 200 {
+			return fmt.Errorf("peer %s returned HTTP %d on claim-coordinator", target, resp.StatusCode)
+		}
+		if m.IsCoordinatorRunning() {
+			m.StopCoordinator()
+		}
+		m.mu.Lock()
+		m.Settings.NodeRole = "worker"
+		_ = m.Settings.Save()
+		m.mu.Unlock()
+		if autoStartEngine {
+			_, _ = m.StartWorkerFromUI()
+		}
+		if refreshed, ok := discovery.ProbeRemoteNode(target, agentPort, rpcPort, s.AuthPin); ok {
+			m.Discovery.Upsert(refreshed)
+		}
+		m.Discovery.BroadcastNow()
+		return nil
+	}
+
+	if cleanRole == "coordinator" {
+		epoch := time.Now().UnixMilli()
+		m.mu.Lock()
+		m.Settings.NodeRole = "coordinator"
+		m.Settings.RoleEpochUnix = epoch
+		localName := m.Settings.NodeName
+		_ = m.Settings.Save()
+		m.mu.Unlock()
+
+		// Politely ask any remote peers claiming Coordinator to step down so all screens stay in sync
+		peers := m.Discovery.ListNodes(&s)
+		for _, p := range peers {
+			if p.IsRawRpcOnly || p.AgentPort <= 0 {
+				continue
+			}
+			if p.CoordinatorRunning || strings.EqualFold(p.NodeRole, "coordinator") {
+				host := p.PrimaryIP
+				if host == "" {
+					host = p.TailscaleIP
+				}
+				if host == "" {
+					continue
+				}
+				go func(h string, ap, rp int) {
+					body, _ := json.Marshal(map[string]any{
+						"newCoordinator": localName,
+						"roleEpochUnix":  epoch,
+						"startWorker":    false,
+					})
+					client := &http.Client{Timeout: 3 * time.Second}
+					req, err := http.NewRequest("POST", fmt.Sprintf("http://%s:%d/api/node/step-down", h, ap), bytes.NewReader(body))
+					if err == nil {
+						req.Header.Set("Content-Type", "application/json")
+						if s.AuthPin != "" {
+							req.Header.Set("X-LlamaMesh-Pin", s.AuthPin)
+						}
+						if resp, err := client.Do(req); err == nil {
+							_ = resp.Body.Close()
+						}
+					}
+					if refreshed, ok := discovery.ProbeRemoteNode(h, ap, rp, s.AuthPin); ok {
+						m.Discovery.Upsert(refreshed)
+					}
+				}(host, p.AgentPort, p.RpcPort)
+			}
+		}
+		m.Discovery.BroadcastNow()
+		return nil
+	}
+
+	// Switching this device locally to "worker"
+	if m.IsCoordinatorRunning() {
+		m.StopCoordinator()
+	}
+	m.mu.Lock()
+	m.Settings.NodeRole = "worker"
+	_ = m.Settings.Save()
+	m.mu.Unlock()
+	if autoStartEngine {
+		_, _ = m.StartWorkerFromUI()
+	}
+	m.Discovery.BroadcastNow()
+	return nil
+}
+
+func (m *Manager) ResolveActiveChatBackend() (string, bool, error) {
+	if m.IsCoordinatorRunning() {
+		if err := m.WaitForCoordinatorReady(90 * time.Second); err != nil {
+			return "", true, err
+		}
+		return fmt.Sprintf("http://127.0.0.1:%d", m.ActiveCoordinatorPort()), true, nil
+	}
+	s := m.GetSettings()
+	var remoteCoord *models.NodeTelemetry
+	for _, p := range m.Discovery.ListNodes(&s) {
+		if p.CoordinatorRunning {
+			if remoteCoord == nil || p.RoleEpochUnix > remoteCoord.RoleEpochUnix {
+				cp := p
+				remoteCoord = &cp
+			}
+		}
+	}
+	if remoteCoord != nil {
+		host := remoteCoord.PrimaryIP
+		if host == "" {
+			host = remoteCoord.TailscaleIP
+		}
+		cPort := remoteCoord.CoordinatorPort
+		if cPort <= 0 {
+			cPort = 8080
+		}
+		return fmt.Sprintf("http://%s:%d", host, cPort), false, nil
+	}
+	return "", false, fmt.Errorf("no Coordinator is currently serving a model. Start a model on the Cluster tab first")
 }
 
 func (m *Manager) WakeRemoteWorker(host string, agentPort int, pin string, start bool) error {
@@ -452,19 +894,6 @@ func (m *Manager) StartCoordinator(modelPathOverride string) error {
 		return fmt.Errorf("no .gguf model found in %s (drop a .gguf file into your models folder)", s.ResolveModelsDir())
 	}
 
-	if !sysinfo.IsTcpPortFree(s.CoordinatorPort) {
-		prevPort := s.CoordinatorPort
-		nextPort := sysinfo.FindNextFreeTcpPort(prevPort+1, 25)
-		if nextPort != prevPort {
-			s.CoordinatorPort = nextPort
-			m.mu.Lock()
-			m.Settings.CoordinatorPort = nextPort
-			_ = m.Settings.Save()
-			m.mu.Unlock()
-			m.CoordLogs.Append("[PORT] ", fmt.Sprintf("Port %d was already in use by another app -- automatically shifted Coordinator to free port %d.", prevPort, nextPort))
-		}
-	}
-
 	// Auto-wake any discovered LlamaMesh workers whose rpc-server isn't started yet
 	discovered := m.Discovery.ListNodes(&s)
 	for i := range discovered {
@@ -489,6 +918,9 @@ func (m *Manager) StartCoordinator(modelPathOverride string) error {
 	nodes := m.Discovery.ListNodes(&s)
 	local := sysinfo.BuildLocalTelemetry(&s, m.IsWorkerRunning(), bins.VersionTag)
 	plan := gguf.BuildPlan(chosen, &s, local, nodes, bins.LlamaServerPath)
+	if plan.ResolvedPort > 0 && plan.ResolvedPort != s.CoordinatorPort {
+		m.CoordLogs.Append("[PORT] ", fmt.Sprintf("Configured port %d was busy — serving this session on free port %d.", s.CoordinatorPort, plan.ResolvedPort))
+	}
 
 	if len(nodes) > 0 && plan.RpcEndpointsArg != "" && !bins.SupportsRpcFlag {
 		return fmt.Errorf("installed llama-server (%s) was compiled without GGML_RPC (--rpc flag missing). Reinstall via 'llamamesh install-llama'", bins.LlamaServerPath)
@@ -502,11 +934,20 @@ func (m *Manager) StartCoordinator(modelPathOverride string) error {
 		return fmt.Errorf("failed launching llama-server: %w", err)
 	}
 
+	runPort := plan.ResolvedPort
+	if runPort <= 0 {
+		runPort = s.CoordinatorPort
+	}
 	m.mu.Lock()
 	m.coordCmd = cmd
 	m.coordRunning = true
 	m.coordCmdLine = plan.ResolvedCommandLine
+	m.activeCoordPort = runPort
+	m.activeModelName = chosen.FileName
+	m.activeAllocs = plan.Allocations
 	m.Settings.SelectedModelPath = chosen.FilePath
+	m.Settings.NodeRole = "coordinator"
+	m.Settings.RoleEpochUnix = time.Now().UnixMilli()
 	_ = m.Settings.Save()
 	if m.sleepGuard == nil && s.PreventSleep {
 		m.sleepGuard = sysinfo.AcquireSleepGuard(true)
@@ -516,15 +957,20 @@ func (m *Manager) StartCoordinator(modelPathOverride string) error {
 	m.CoordLogs.Append("[START] ", plan.ResolvedCommandLine)
 	go streamPipe(stdout, m.CoordLogs, "")
 	go streamPipe(stderr, m.CoordLogs, "")
+	m.Discovery.BroadcastNow()
 
 	go func() {
 		err := cmd.Wait()
 		m.mu.Lock()
 		m.coordRunning = false
 		m.coordCmd = nil
+		m.activeCoordPort = 0
+		m.activeModelName = ""
+		m.activeAllocs = nil
 		m.mu.Unlock()
+		m.Discovery.BroadcastNow()
 		if err != nil {
-			m.CoordLogs.Append("[EXIT] ", fmt.Sprintf("llama-server exited (%v). Common causes: worker disconnected mid-load, port %d busy, or model exceeds RAM.", err, s.CoordinatorPort))
+			m.CoordLogs.Append("[EXIT] ", fmt.Sprintf("llama-server exited (%v). Common causes: worker disconnected mid-load, port %d busy, or model exceeds RAM.", err, runPort))
 		} else {
 			m.CoordLogs.Append("[STOP] ", "llama-server stopped cleanly.")
 		}
@@ -538,11 +984,15 @@ func (m *Manager) StopCoordinator() {
 	cmd := m.coordCmd
 	m.coordRunning = false
 	m.coordCmd = nil
+	m.activeCoordPort = 0
+	m.activeModelName = ""
+	m.activeAllocs = nil
 	m.mu.Unlock()
 
 	if cmd != nil && cmd.Process != nil {
 		_ = cmd.Process.Kill()
 	}
+	m.Discovery.BroadcastNow()
 }
 
 func (m *Manager) TriggerAsyncDownload(preferBackend string) error {
@@ -550,16 +1000,30 @@ func (m *Manager) TriggerAsyncDownload(preferBackend string) error {
 }
 
 func (m *Manager) TriggerAsyncDownloadWithPeer(preferBackend string, peerDepotUrl string) error {
+	return m.TriggerAsyncDownloadWithCallback(preferBackend, peerDepotUrl, nil)
+}
+
+func (m *Manager) TriggerAsyncDownloadWithCallback(preferBackend string, peerDepotUrl string, onDone func(error)) error {
 	m.mu.Lock()
 	if m.DownloadActive {
 		m.mu.Unlock()
-		return fmt.Errorf("download already in progress")
+		return fmt.Errorf("engine download already in progress")
 	}
 	m.DownloadActive = true
 	m.DownloadStage = "Starting..."
 	m.DownloadProgress = 1
 	m.DownloadError = ""
 	binDir := m.Settings.ResolveLlamaBinDir()
+	m.dlSeq++
+	dlID := fmt.Sprintf("engine-%d", m.dlSeq)
+	dlItem := &DownloadItem{
+		ID:       dlID,
+		Name:     fmt.Sprintf("llama.cpp Engine (%s)", sysinfo.PlatformTag()),
+		Category: "engine",
+		Status:   "downloading",
+		Percent:  1,
+	}
+	m.downloads = append(m.downloads, dlItem)
 	m.mu.Unlock()
 
 	go func() {
@@ -567,6 +1031,13 @@ func (m *Manager) TriggerAsyncDownloadWithPeer(preferBackend string, peerDepotUr
 			m.mu.Lock()
 			m.DownloadStage = stage
 			m.DownloadProgress = pct
+			dlItem.Percent = pct
+			if strings.HasPrefix(stage, "Downloading ") {
+				rest := strings.TrimPrefix(stage, "Downloading ")
+				if sp := strings.Index(rest, " "); sp > 0 {
+					dlItem.Name = rest[:sp]
+				}
+			}
 			m.mu.Unlock()
 		}
 		var err error
@@ -576,16 +1047,27 @@ func (m *Manager) TriggerAsyncDownloadWithPeer(preferBackend string, peerDepotUr
 		if strings.TrimSpace(peerDepotUrl) == "" || err != nil {
 			_, err = binaries.DownloadAndInstall(binDir, preferBackend, progressCb)
 		}
+		binaries.InvalidateInspectCache()
+
 		m.mu.Lock()
 		m.DownloadActive = false
 		if err != nil {
 			m.DownloadError = err.Error()
 			m.DownloadStage = "Failed: " + err.Error()
+			dlItem.Status = "failed"
+			dlItem.Error = err.Error()
 		} else {
 			m.DownloadStage = "Installed"
 			m.DownloadProgress = 100
+			dlItem.Status = "done"
+			dlItem.Percent = 100
+			dlItem.Error = ""
 		}
 		m.mu.Unlock()
+		m.Discovery.BroadcastNow()
+		if onDone != nil {
+			onDone(err)
+		}
 	}()
 	return nil
 }
@@ -929,13 +1411,14 @@ func IsCoordinatorHttpAlive(port int) bool {
 
 func (m *Manager) WaitForCoordinatorReady(maxWait time.Duration) error {
 	deadline := time.Now().Add(maxWait)
-	port := m.GetSettings().CoordinatorPort
+	port := m.ActiveCoordinatorPort()
 	client := &http.Client{Timeout: 1500 * time.Millisecond}
 	inProcess := m.IsCoordinatorRunning()
 	for time.Now().Before(deadline) {
 		if inProcess && !m.IsCoordinatorRunning() {
 			return fmt.Errorf("coordinator stopped during model load -- check Logs tab for details")
 		}
+		port = m.ActiveCoordinatorPort()
 		resp, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/health", port))
 		if err == nil {
 			_ = resp.Body.Close()
@@ -954,7 +1437,7 @@ func (m *Manager) WaitForCoordinatorReady(maxWait time.Duration) error {
 }
 
 func (m *Manager) RunBenchmark() (map[string]any, error) {
-	port := m.GetSettings().CoordinatorPort
+	port := m.ActiveCoordinatorPort()
 	if !m.IsCoordinatorRunning() && !IsCoordinatorHttpAlive(port) {
 		return nil, fmt.Errorf("start the Coordinator first before running a benchmark (no llama-server on 127.0.0.1:%d)", port)
 	}
@@ -969,7 +1452,7 @@ func (m *Manager) RunBenchmark() (map[string]any, error) {
 	})
 	t0 := time.Now()
 	client := &http.Client{Timeout: 2 * time.Minute}
-	resp, err := client.Post(fmt.Sprintf("http://127.0.0.1:%d/v1/chat/completions", s.CoordinatorPort), "application/json", bytes.NewReader(payload))
+	resp, err := client.Post(fmt.Sprintf("http://127.0.0.1:%d/v1/chat/completions", m.ActiveCoordinatorPort()), "application/json", bytes.NewReader(payload))
 	if err != nil {
 		return nil, err
 	}
@@ -1043,6 +1526,10 @@ func buildSharedLibCommand(exePath string, args []string) *exec.Cmd {
 }
 
 func streamPipe(r io.ReadCloser, log *RingLog, prefix string) {
+	streamPipeWithHook(r, log, prefix, nil)
+}
+
+func streamPipeWithHook(r io.ReadCloser, log *RingLog, prefix string, onLine func(string)) {
 	if r == nil {
 		return
 	}
@@ -1054,6 +1541,9 @@ func streamPipe(r io.ReadCloser, log *RingLog, prefix string) {
 		line := strings.TrimRight(sc.Text(), "\r\n")
 		if line != "" {
 			log.Append(prefix, line)
+			if onLine != nil {
+				onLine(line)
+			}
 		}
 	}
 }
