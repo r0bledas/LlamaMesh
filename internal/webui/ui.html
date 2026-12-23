@@ -4489,8 +4489,20 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
       toast(`DOWNLOADING LLAMAMESH v${ver} FROM GITHUB...`);
       try {
         const res = await api('/api/update/apply', 'POST', {});
-        toast(res.message || 'UPDATED -- RELAUNCHING...', 7000);
-        setTimeout(() => location.reload(), 4500);
+        toast(res.message || `UPDATED TO v${ver} — RELAUNCHING...`, 12000);
+        // Poll until the newly relaunched vX.Y.Z instance responds on :5050, then reload cleanly
+        const deadline = Date.now() + 25000;
+        setTimeout(async function waitRelaunch() {
+          if (Date.now() > deadline) { location.reload(); return; }
+          try {
+            const st = await api('/api/status');
+            if (st && st.version === ver) {
+              location.reload();
+              return;
+            }
+          } catch {}
+          setTimeout(waitRelaunch, 900);
+        }, 1800);
       } catch (e) {
         toast('UPDATE ERROR: ' + e.message, 6500);
         restoreButton(btn);

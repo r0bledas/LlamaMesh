@@ -202,7 +202,7 @@ func ApplySelfUpdate(currentVersion string) (UpdateStatus, error) {
 		}
 		_ = exec.Command("xattr", "-dr", "com.apple.quarantine", newApp).Run()
 
-		script := `sleep 1; rm -rf "$1"; mv "$2" "$1"; xattr -dr com.apple.quarantine "$1" 2>/dev/null; open "$1"; rm -rf "$3"`
+		script := `sleep 1; pkill -x llamamesh-menubar 2>/dev/null || true; pkill -x llamamesh 2>/dev/null || true; sleep 0.6; rm -rf "$1"; mv "$2" "$1"; xattr -dr com.apple.quarantine "$1" 2>/dev/null || true; open -n "$1"; rm -rf "$3"`
 		cmd := exec.Command("sh", "-c", script, "_", appPath, newApp, tmpDir)
 		if err := cmd.Start(); err != nil {
 			return st, fmt.Errorf("failed scheduling app relaunch: %w", err)
@@ -236,12 +236,14 @@ func ApplySelfUpdate(currentVersion string) (UpdateStatus, error) {
 		return st, fmt.Errorf("failed placing updated binary: %w", err)
 	}
 
-	// Relaunch Web Studio cleanly
+	// Relaunch Web Studio cleanly (never use cmd.exe start "" "..." which mangles quotes into \\)
 	if goruntime.GOOS == "windows" {
-		cmd := exec.Command("cmd.exe", "/c", "timeout /t 1 /nobreak >nul & start \"\" \""+exe+"\" gui --no-open")
+		psSafe := strings.ReplaceAll(exe, "'", "''")
+		psCmd := fmt.Sprintf("Start-Sleep -Milliseconds 1200; Start-Process -FilePath '%s' -ArgumentList 'gui','--bind-all','--no-open' -WindowStyle Hidden", psSafe)
+		cmd := exec.Command("powershell.exe", "-NoProfile", "-WindowStyle", "Hidden", "-Command", psCmd)
 		_ = cmd.Start()
 	} else {
-		cmd := exec.Command("sh", "-c", `sleep 1; "$1" gui --no-open >/dev/null 2>&1 &`, "_", exe)
+		cmd := exec.Command("sh", "-c", `sleep 1; "$1" gui --bind-all --no-open >/dev/null 2>&1 &`, "_", exe)
 		_ = cmd.Start()
 	}
 	return st, nil
