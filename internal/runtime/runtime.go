@@ -1337,6 +1337,9 @@ func (m *Manager) TriggerAsyncDepotPreloadTarget(includeMesh bool, includeLlama 
 }
 
 func (m *Manager) Shutdown() {
+	s := m.GetSettings()
+	_, _, allIPs := sysinfo.GetLocalIPv4s()
+	m.Discovery.BroadcastGoodbye(s.DiscoveryPort, allIPs)
 	m.StopCoordinator()
 	m.StopWorker()
 	m.Discovery.Stop()

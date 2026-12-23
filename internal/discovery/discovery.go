@@ -86,6 +86,10 @@ func (s *Service) StartListener(discoveryPort int) error {
 			if json.Unmarshal(buf[:n], &tele) != nil {
 				continue
 			}
+			if tele.Protocol == "LLAMAMESH_BYE" && tele.NodeID != "" && tele.NodeID != s.localID {
+				s.Remove(tele.NodeID)
+				continue
+			}
 			if tele.Protocol != "LLAMAMESH_V1" || tele.NodeID == "" || tele.NodeID == s.localID {
 				continue
 			}
@@ -181,6 +185,46 @@ func (s *Service) StartBroadcaster(discoveryPort int, buildTelemetry func() mode
 			}
 		}
 	}()
+}
+
+func (s *Service) Remove(nodeID string) {
+	if nodeID == "" {
+		return
+	}
+	s.mu.Lock()
+	delete(s.nodes, nodeID)
+	s.mu.Unlock()
+}
+
+func (s *Service) BroadcastGoodbye(discoveryPort int, allIPs []string) {
+	raw, err := json.Marshal(models.NodeTelemetry{
+		Protocol: "LLAMAMESH_BYE",
+		NodeID:   s.localID,
+	})
+	if err != nil {
+		return
+	}
+	conn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero, Port: 0})
+	if err != nil {
+		return
+	}
+	defer conn.Close()
+	if uaddr, err := net.ResolveUDPAddr("udp4", fmt.Sprintf("255.255.255.255:%d", discoveryPort)); err == nil {
+		_, _ = conn.WriteToUDP(raw, uaddr)
+	}
+	for _, ipStr := range allIPs {
+		parts := strings.Split(ipStr, ".")
+		if len(parts) != 4 || parts[0] == "100" || parts[0] == "127" {
+			continue
+		}
+		bcast := fmt.Sprintf("%s.%s.%s.255:%d", parts[0], parts[1], parts[2], discoveryPort)
+		if parts[0] == "169" && parts[1] == "254" {
+			bcast = fmt.Sprintf("169.254.255.255:%d", discoveryPort)
+		}
+		if uaddr, err := net.ResolveUDPAddr("udp4", bcast); err == nil {
+			_, _ = conn.WriteToUDP(raw, uaddr)
+		}
+	}
 }
 
 func (s *Service) Stop() {
@@ -332,7 +376,7 @@ func (s *Service) ListNodes(settings *models.ClusterSettings) []models.NodeTelem
 	s.mu.RLock()
 	outMap := make(map[string]models.NodeTelemetry, len(s.nodes))
 	for k, v := range s.nodes {
-		if now-v.LastSeenUnix <= 45 {
+		if now-v.LastSeenUnix <= 10 {
 			if !allowTs && (v.LinkType == "tailscale" || isTailscaleCgnatIP(v.PrimaryIP)) {
 				continue
 			}

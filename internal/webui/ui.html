@@ -3968,6 +3968,15 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
             meshWorkers.push({ ...p, isLocalSelf: false });
           }
         });
+        // Sort deterministically by (nodeName, nodeId) so EVERY screen shows the exact same layout!
+        meshWorkers.sort((a, b) => {
+          const na = String(a.nodeName || '').toLowerCase();
+          const nb = String(b.nodeName || '').toLowerCase();
+          if (na !== nb) return na < nb ? -1 : 1;
+          const ia = String(a.nodeId || '');
+          const ib = String(b.nodeId || '');
+          return ia < ib ? -1 : (ia > ib ? 1 : 0);
+        });
       }
 
       const W = 1120;
@@ -4315,10 +4324,15 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
         const a = allocs[origIdx];
         const sliceMb = reqTotalMb * (pctVal / 100);
         const over = a && a.contributedMb > 0 && sliceMb > a.contributedMb;
+        const tipBody = over
+          ? `${a.name} is assigned ${fmtSliceGb(pctVal)}, which exceeds its ${fmtGbFromMb(a.contributedMb)} safe RAM budget. Reduce this node's share or pick a smaller quant.`
+          : `${fmtSliceGb(pctVal)} of ${a ? fmtGbFromMb(a.contributedMb) : '--'} safe RAM`;
+        const warnHtml = over
+          ? `<span class="lm-hover-info" style="display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;margin-left:3px;vertical-align:middle;cursor:default;" data-pop-title="EXCEEDS SAFE RAM CAP" data-pop-body="${esc(tipBody)}">${WARN_RED_ICON_SVG}</span>`
+          : '';
         return {
-          text: `${fmtSliceGb(pctVal)} • ${pctVal}%${over ? ' (!)' : ''}`,
-          color: over ? '#ef4444' : '#a1a1aa',
-          title: over ? `Exceeds ${a.name} safe RAM cap (${fmtGbFromMb(a.contributedMb)})` : `${fmtSliceGb(pctVal)} of ${a ? fmtGbFromMb(a.contributedMb) : '--'} safe RAM`
+          html: `<span>${fmtSliceGb(pctVal)} • ${pctVal}%</span>${warnHtml}`,
+          color: over ? '#ef4444' : '#a1a1aa'
         };
       };
 
@@ -4342,7 +4356,7 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
               <input class="lm-slider" type="range" min="5" max="${maxPct}" step="5" value="${initVal}" data-ts-idx="${idx}" style="--pct:${initPct}%;" />
               <div class="lm-slider-ticks">${Array.from({ length: Math.floor((maxPct - 5) / 5) + 1 }, (_, k) => { const v = 5 + k * 5; return `<span class="lm-slider-tick${(v % 25 === 0 || v === 5 || v === maxPct) ? ' major' : ''}"></span>`; }).join('')}</div>
             </div>
-            <span style="min-width:104px;text-align:right;font-family:var(--mono);font-size:10.5px;color:${lblInfo.color};white-space:nowrap;" title="${esc(lblInfo.title)}" id="tsPctVal${idx}">${lblInfo.text}</span>
+            <span style="min-width:116px;display:inline-flex;align-items:center;justify-content:flex-end;font-family:var(--mono);font-size:10.5px;color:${lblInfo.color};white-space:nowrap;" id="tsPctVal${idx}">${lblInfo.html}</span>
           </div>
         `;
       }).join('');
@@ -4400,9 +4414,8 @@ macOS PC B  : sudo networksetup -setmanual "USB 10/100/1000 LAN" 10.77.0.2 255.2
             const lbl = document.getElementById('tsPctVal' + origIdx);
             const info = formatSliderLabel(origIdx, val);
             if (lbl) {
-              lbl.textContent = info.text;
+              lbl.innerHTML = info.html;
               lbl.style.color = info.color;
-              lbl.title = info.title;
             }
           });
           if (inp) inp.value = pctsByOrig.join(',');
